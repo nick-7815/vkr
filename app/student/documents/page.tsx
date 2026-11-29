@@ -436,6 +436,7 @@ export default function StudentDocumentsPage() {
                         <button
                           onClick={() => saveDocs(true)}
                           disabled={busy !== ''}
+                          title="Сохранить поля и пометить «передано» — руководитель увидитъ чип «заданіе заполнено» на Нормоконтроле"
                           className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#4A6B3A]/60 bg-[#4A6B3A]/10 text-[#3E5A30] transition-all duration-200 hover:bg-[#4A6B3A]/20 disabled:opacity-40"
                         >
                           {busy === 'docs' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
@@ -444,6 +445,7 @@ export default function StudentDocumentsPage() {
                         <button
                           onClick={() => saveDocs(false)}
                           disabled={busy !== ''}
+                          title="Сохранить безъ пометки «передано» — данные останутся у васъ, можно продолжить позже"
                           className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border bg-card border-border text-muted-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200 disabled:opacity-40"
                         >
                           сохранить черновикъ
@@ -514,6 +516,7 @@ export default function StudentDocumentsPage() {
                     <button
                       onClick={uploadPdf}
                       disabled={busy !== '' || !pdfFile}
+                      title="Файл уйдётъ въ Storage и появится у руководителя на «Нормоконтроле» какъ новая версія на проверкѣ"
                       className="inline-flex items-center gap-1.5 h-10 px-6 font-display text-[10px] uppercase tracking-[0.18em] border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] transition-all duration-200 hover:bg-[#7A2715] active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {busy === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
