@@ -370,6 +370,7 @@ export default function StudentDocumentsPage() {
                       href={`/print/titlepage?cycle=${cycle.id}`}
                       target="_blank"
                       rel="noreferrer"
+                      title="Готовый титульный листъ А4 въ новой вкладкѣ — данными изъ формы и подачи; внизу кнопка «печать / сохранить какъ PDF»"
                       className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
                     >
                       <Printer className="w-3.5 h-3.5" />
@@ -379,6 +380,7 @@ export default function StudentDocumentsPage() {
                       href={`/print/assignment?cycle=${cycle.id}`}
                       target="_blank"
                       rel="noreferrer"
+                      title="Бланкъ заданія А4 въ новой вкладкѣ — данными изъ формы и подачи"
                       className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
                     >
                       <Printer className="w-3.5 h-3.5" />
@@ -386,12 +388,18 @@ export default function StudentDocumentsPage() {
                     </a>
                     <button
                       onClick={() => setShowDocs(!showDocs)}
+                      title={showDocs ? 'Скрыть редакторъ полейъ' : 'Открыть редакторъ полейъ титульного листа и заданія'}
                       className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] transition-all duration-200 hover:bg-[#7A2715]"
                     >
                       {showDocs ? <ChevronUp className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
                       {showDocs ? 'скрыть редакторъ' : 'заполнить документы'}
                     </button>
                   </div>
+                  <p className="font-quote italic text-xs text-muted-foreground mt-2.5">
+                    порядокъ такой: сначала заполните поля и сохраните — потомъ печатайте; шаблоны А4 открываются въ
+                    новой вкладкѣ съ данными изъ этой формы и утверждённой подачи, а файлъ остаётся только на вашемъ
+                    компьютерѣ (въ систему не попадаетъ)
+                  </p>
 
                   <Collapse open={showDocs}>
                     <div className="pt-5 space-y-5">
