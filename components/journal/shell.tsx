@@ -41,10 +41,10 @@ export default async function JournalShell({
   const role = profile.role || 'student'
   const fullName = profile.full_name || user.email || ''
 
-  /* Шагъ 5а: «архивъ съ кодомъ» без ИИ (LLM-ревью отложено отдельным блоком).
-     У студента — «Моя работа» (загрузка версий, замечанія руководителя),
-     у наставника — «Ревью кода». Пункты шагов 6–7 («Нормоконтроль», «Защита»)
-     появятся вместе со своими шагами. Остальное не тронуто. */
+  /* Шагъ 6: «Документы» — титульный листъ, заданіе и PDF съ нормоконтролемъ.
+     У студента — «Документы» (шаблоны кафедры + загрузка PDF),
+     у наставника — «Нормоконтроль» (он же нормоконтролёр — решеніе заказчика).
+     Пункт шага 7 («Защита») появится вместе со своимъ шагомъ. */
 
   const menuItems = [
     { href: '/dashboard', label: 'Дашбордъ' },
@@ -62,6 +62,7 @@ export default async function JournalShell({
           { href: '/supervisor/bibliography', label: 'Литература' },
           { href: '/supervisor/screenings', label: 'Просмотры' },
           { href: '/supervisor/codereview', label: 'Ревью кода' },
+          { href: '/supervisor/normcontrol', label: 'Нормоконтроль' },
         ]
       : []),
 
@@ -77,6 +78,7 @@ export default async function JournalShell({
           { href: '/student/topics', label: 'Выборъ темы' },
           { href: '/student/bibliography', label: 'Литература' },
           { href: '/student/my-work', label: 'Моя работа' },
+          { href: '/student/documents', label: 'Документы' },
         ]
       : []),
   ]
