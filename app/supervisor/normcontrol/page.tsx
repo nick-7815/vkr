@@ -332,19 +332,6 @@ export default function SupervisorNormcontrolPage() {
                     <p className="text-xs text-muted-foreground mt-1 line-clamp-1 font-quote italic">
                       тема: {topics.get(s.student_id) ?? '—'}
                       {s.note ? ` · студентъ: «${s.note}»` : ''}
-                      {cycleId && (
-                        <>
-                          {' '}· <a
-                            href={`/print/assignment?cycle=${cycleId}&student=${s.student_id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="underline decoration-dotted hover:text-[#8C2F1B]"
-                          >
-                            заданіе въ печатномъ видѣ ↗
-                          </a>
-                        </>
-                      )}
                     </p>
 
                     <Collapse open={open}>

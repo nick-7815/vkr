@@ -1,9 +1,10 @@
 /* ── Единая строка описания по ГОСТ Р 7.0.5-2008 ──
    Одинъ сборщикъ на весьъ трекеръ: списокъ студента, видъ наставника,
-   рефчекеръ (DOI/ISBN/URL), будущій экспортъ для библиотеки и Шагъ 3д.
+   рефчекеръ (DOI/ISBN/URL), экспортъ для библиотеки и Шагъ 3д.
    Входъ — те же поля, что хранятся въ bibliography_items.
-   Стиль строки — «лёгкій ГОСТъ»: безъ повторения авторовъ за косой чертой
-   и безъ места изданія (полей для нихъ въ формѣ нетъ). */
+   Пунктуация ГОСТа: «Авторы. Название. — Источникъ. — Год.» (безъ мѣста
+   изданія и числа страницъ — полей для нихъ въ формѣ нетъ); полное
+   описание собираетъ рефчекеръ (ИИ-этапъ) по DOI/ISBN. */
 
 export type GostKind = 'book' | 'article' | 'url' | 'standard' | 'other'
 
@@ -34,15 +35,15 @@ export function gostArticle(m: {
   doi: string
   url: string
 }): string {
-  let s = m.authors ? `${m.authors} ` : ''
-  s += m.title || 'Безъ названія'
+  let s = m.authors ? `${m.authors}. ` : ''
+  s += m.title || 'Без названия'
   if (m.journal) s += ` // ${m.journal}`
-  if (m.year) s += `. ${m.year}`
+  if (m.year) s += `. — ${m.year}`
   const vi = [m.volume ? `Т. ${m.volume}` : '', m.issue ? `№ ${m.issue}` : ''].filter(Boolean).join(', ')
-  if (vi) s += `. ${vi}`
-  if (m.pages) s += `. С. ${m.pages}`
-  if (m.doi) s += `. DOI ${m.doi}`
-  else if (m.url) s += `. URL: ${m.url} (дата обращения: ${accessDate()})`
+  if (vi) s += `. — ${vi}`
+  if (m.pages) s += `. — С. ${m.pages}`
+  if (m.doi) s += `. — DOI ${m.doi}`
+  else if (m.url) s += `. — URL: ${m.url} (дата обращения: ${accessDate()})`
   return s + '.'
 }
 
@@ -54,19 +55,19 @@ export function gostBook(m: {
   year: string
   pages: string
 }): string {
-  let s = m.authors ? `${m.authors} ` : ''
-  s += m.title || 'Безъ названія'
-  if (m.publisher) s += `. ${m.publisher}`
-  if (m.year) s += `, ${m.year}`
-  if (m.pages) s += `. ${m.pages} с.`
+  let s = m.authors ? `${m.authors}. ` : ''
+  s += m.title || 'Без названия'
+  if (m.publisher) s += `. — ${m.publisher}`
+  if (m.year) s += (m.publisher ? `, ${m.year}` : `. — ${m.year}`)
+  if (m.pages) s += `. — ${m.pages} с.`
   return s + '.'
 }
 
 /* ГОСТ Р 7.0.5-2008: электронный ресурсъ */
 export function gostWeb(m: { title: string; site: string; url: string }): string {
-  let s = `${m.title || 'Безъ названія'} [Электронный ресурс]`
+  let s = `${m.title || 'Без названия'} [Электронный ресурс]`
   if (m.site) s += ` // ${m.site}`
-  s += `. URL: ${m.url} (дата обращения: ${accessDate()}).`
+  s += `. — URL: ${m.url} (дата обращения: ${accessDate()}).`
   return s
 }
 

@@ -80,11 +80,12 @@ export async function submitPdf(
   return { ok: true, message: `Версія ${version} передана на нормоконтроль` }
 }
 
-/* ── Сохранить титульный листъ и заданіе (шаблоны кафедры) ── */
-export async function saveThesisDocs(
+/* ── Отметка «титульный листъ и заданіе заполнены и подписаны» ──
+   Бланки кафедры (официальные .doc файлы) студентъ заполняетъ въ Word;
+   въ системѣ фиксируется только готовность документовъ — руководитель
+   видитъ чипъ «заданіе заполнено» на Нормоконтроле. */
+export async function setDocsSubmitted(
   cycleId: string,
-  titlePage: Record<string, string>,
-  assignment: Record<string, string>,
   submitted: boolean,
 ): Promise<ActionResult> {
   const uid = await requireStudent()
@@ -96,8 +97,6 @@ export async function saveThesisDocs(
       {
         cycle_id: cycleId,
         student_id: uid,
-        title_page: titlePage,
-        assignment: assignment,
         submitted,
         updated_at: new Date().toISOString(),
       },
@@ -105,5 +104,10 @@ export async function saveThesisDocs(
     )
   if (error) return { ok: false, message: error.message }
 
-  return { ok: true, message: submitted ? 'Документы переданы на проверку' : 'Черновик документов сохранён' }
+  return {
+    ok: true,
+    message: submitted
+      ? 'Документы готовы — руководитель уведомлёнъ (чипъ «заданіе заполнено» на Нормоконтроле)'
+      : 'Отметка снята — руководитель увидитъ «заданіе не заполнено»',
+  }
 }

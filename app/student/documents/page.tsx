@@ -1,20 +1,22 @@
 'use client'
 
-/* ── Шагъ 6. «Документы» студента: титульный листъ, заданіе и PDF ──
-   По схеме: «Заполнить титульный лист и задание по шаблонам» →
-   «Выгрузить работу в PDF и отправить на проверку» → руководитель
-   (он же нормоконтролёр) одобряет или возвращает на доработку →
-   «Устранить замечания и пересобрать PDF» новой версией.
-   Печать — отдельные страницы /print/titlepage и /print/assignment. */
+/* ── Шагъ 6. «Документы» студента: официальные бланки кафедры и PDF ──
+   По схеме: «Заполнить титульный лист и задание по шаблонам» —
+   шаблоны кафедры выдаются готовыми .doc файлами (бланки ВолгГТУ,
+   приложения А/В методички 2024): студентъ скачаетъ, заполняетъ въ
+   Word, печатаетъ и подписываетъ. Въ системѣ фиксируется готовность
+   документовъ (чипъ «заданіе заполнено» у нормоконтролёра) и принимается
+   дипломъ въ PDF («Выгрузить работу в PDF и отправить на проверку»),
+   въ составъ которого входятъ титульный листъ и заданіе. */
 
 import { createClient } from '@/lib/supabase/client'
 import NoticeToast from '@/components/notice-toast'
 import { useState, useEffect, useRef } from 'react'
 import {
-  Loader2, Upload, FileText, ChevronDown, ChevronUp, BookUser,
-  Printer, ScrollText, CheckCircle, X, Download,
+  Loader2, Upload, FileText, ChevronDown, BookUser,
+  ScrollText, CheckCircle, X, Download,
 } from 'lucide-react'
-import { saveThesisDocs, submitPdf } from './actions'
+import { setDocsSubmitted as markDocsSubmitted, submitPdf } from './actions'
 
 type MyApp = {
   final_title: string | null
@@ -86,26 +88,6 @@ function Collapse({ open, children }: { open: boolean; children: React.ReactNode
   )
 }
 
-/* Поле редактора документов */
-function DocField({ label, value, onChange, rows = 2 }: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  rows?: number
-}) {
-  return (
-    <label className="block">
-      <span className="font-display text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{label}</span>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={rows}
-        className="mt-1 w-full text-sm border border-[#B08D46]/60 bg-card px-3 py-2 resize-none"
-      />
-    </label>
-  )
-}
-
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -121,9 +103,6 @@ export default function StudentDocumentsPage() {
   const [app, setApp] = useState<MyApp | null>(null)
   const [pdfs, setPdfs] = useState<PdfSub[]>([])
   const [docsSubmitted, setDocsSubmitted] = useState(false)
-  const [titlePage, setTitlePage] = useState<Record<string, string>>({})
-  const [assignment, setAssignment] = useState<Record<string, string>>({})
-  const [showDocs, setShowDocs] = useState(false)
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [pdfNote, setPdfNote] = useState('')
   const [openPdfId, setOpenPdfId] = useState<string | null>(null)
@@ -160,12 +139,6 @@ export default function StudentDocumentsPage() {
       return
     }
 
-    const { data: me } = await supabase
-      .from('profiles')
-      .select('full_name')
-      .eq('id', user.id)
-      .single()
-
     const [a, p, d] = await Promise.all([
       supabase
         .from('applications')
@@ -183,7 +156,7 @@ export default function StudentDocumentsPage() {
         .order('version', { ascending: false }),
       supabase
         .from('thesis_docs')
-        .select('title_page, assignment, submitted')
+        .select('submitted')
         .eq('cycle_id', c.id)
         .eq('student_id', user.id)
         .limit(1)
@@ -193,31 +166,7 @@ export default function StudentDocumentsPage() {
     const aRow = a.data as unknown as MyApp | null
     setApp(aRow)
     setPdfs((p.data as PdfSub[]) ?? [])
-
-    /* предзаполнение документов: изъ сохранённого или изъ данныхъ подачи */
-    const dRow = d.data as {
-      title_page: Record<string, string> | null
-      assignment: Record<string, string> | null
-      submitted: boolean
-    } | null
-    setDocsSubmitted(dRow?.submitted ?? false)
-    setTitlePage({
-      institute: dRow?.title_page?.institute ?? '',
-      faculty: dRow?.title_page?.faculty ?? '',
-      department: dRow?.title_page?.department ?? '',
-      program: dRow?.title_page?.program ?? '',
-      author: dRow?.title_page?.author ?? me?.full_name ?? '',
-      supervisor: dRow?.title_page?.supervisor ?? aRow?.topic?.supervisor?.full_name ?? '',
-      city: dRow?.title_page?.city ?? '',
-      year: dRow?.title_page?.year ?? String(new Date().getFullYear()),
-    })
-    setAssignment({
-      source_data: dRow?.assignment?.source_data ?? '',
-      questions: dRow?.assignment?.questions ?? '',
-      calendar_plan: dRow?.assignment?.calendar_plan ?? '',
-      issued_on: dRow?.assignment?.issued_on ?? '',
-      due_on: dRow?.assignment?.due_on ?? '',
-    })
+    setDocsSubmitted((d.data as { submitted: boolean } | null)?.submitted ?? false)
     setLoading(false)
   }
 
@@ -276,11 +225,11 @@ export default function StudentDocumentsPage() {
     setBusy('')
   }
 
-  /* ── Сохранить титульный листъ и заданіе ── */
-  const saveDocs = async (submitted: boolean) => {
+  /* ── Отметка «титульный листъ и заданіе заполнены и подписаны» ── */
+  const toggleSubmitted = async (submitted: boolean) => {
     if (!cycle) return
     setBusy('docs')
-    const res = await saveThesisDocs(cycle.id, titlePage, assignment, submitted)
+    const res = await markDocsSubmitted(cycle.id, submitted)
     say(res.ok, res.message ?? (res.ok ? 'Готово' : 'Ошибка'))
     await loadAll()
     setBusy('')
@@ -310,7 +259,7 @@ export default function StudentDocumentsPage() {
             Документы
           </h1>
           <p className="font-quote italic text-muted-foreground mt-2">
-            титульный листъ, заданіе по шаблонамъ и дипломъ (PDF) на нормоконтроле
+            бланки кафедры, дипломъ (PDF) и нормоконтроль
           </p>
         </div>
       </div>
@@ -350,13 +299,13 @@ export default function StudentDocumentsPage() {
             </div>
           </div>
 
-          {/* ── Титульный листъ и заданіе (шаблоны кафедры) ── */}
+          {/* ── Титульный листъ и заданіе: официальные бланки кафедры ── */}
           <div className="relative border border-[#B08D46]/50 bg-card p-1.5 shadow-[0_1px_2px_rgba(43,33,24,0.06),0_18px_44px_-22px_rgba(43,33,24,0.3)] animate-fade-up">
             <Corners />
             <div className="border border-border px-7 py-6">
               <p className="font-display text-[10px] uppercase tracking-[0.3em] text-muted-foreground pb-3 border-b border-border flex items-center gap-1.5">
                 <ScrollText className="w-3.5 h-3.5" />
-                Титульный листъ и заданіе · шаблоны кафедры
+                Титульный листъ и заданіе · официальные бланки кафедры
                 {docsSubmitted && (
                   <span className="ml-2 px-2 py-0.5 text-[10px] font-display uppercase tracking-[0.12em] border border-[#4A6B3A]/50 text-[#3E5A30] bg-[#4A6B3A]/10">
                     заполнено и передано
@@ -367,92 +316,70 @@ export default function StudentDocumentsPage() {
                 <>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <a
-                      href={`/print/titlepage?cycle=${cycle.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Готовый титульный листъ А4 въ новой вкладкѣ — данными изъ формы и подачи; внизу кнопка «печать / сохранить какъ PDF»"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      титульный листъ
-                    </a>
-                    <a
-                      href={`/print/assignment?cycle=${cycle.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Бланкъ заданія А4 въ новой вкладкѣ — данными изъ формы и подачи"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      заданіе
-                    </a>
-                    <button
-                      onClick={() => setShowDocs(!showDocs)}
-                      title={showDocs ? 'Скрыть редакторъ полейъ' : 'Открыть редакторъ полейъ титульного листа и заданія'}
+                      href="/templates/titul_vrb.doc"
+                      download="Титульный лист ВКР бакалавра (бланк ВолгГТУ).doc"
+                      title="Официальный бланк кафедры: скачайте, заполните в Word, распечатайте и подпишите"
                       className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] transition-all duration-200 hover:bg-[#7A2715]"
                     >
-                      {showDocs ? <ChevronUp className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
-                      {showDocs ? 'скрыть редакторъ' : 'заполнить документы'}
-                    </button>
+                      <Download className="w-3.5 h-3.5" />
+                      титульный листъ ВКР (.doc)
+                    </a>
+                    <a
+                      href="/templates/zadanie_vrb.doc"
+                      download="Задание на ВКР бакалавра (бланк ВолгГТУ).doc"
+                      title="Официальный бланк задания (двусторонний) — заполняется в Word"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] transition-all duration-200 hover:bg-[#7A2715]"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      заданіе ВКР (.doc)
+                    </a>
+                    <a
+                      href="/templates/titul_dp_dr.doc"
+                      download="Титульный лист ДП-ДР (бланк ВолгГТУ).doc"
+                      title="Для дипломного проекта/работы (специалисты)"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      титульный листъ ДП/ДР (.doc)
+                    </a>
+                    <a
+                      href="/templates/zadanie_dp_dr.doc"
+                      download="Задание ДП-ДР (бланк ВолгГТУ).doc"
+                      title="Для дипломного проекта/работы (специалисты)"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      заданіе ДП/ДР (.doc)
+                    </a>
                   </div>
                   <p className="font-quote italic text-xs text-muted-foreground mt-2.5">
-                    порядокъ такой: сначала заполните поля и сохраните — потомъ печатайте; шаблоны А4 открываются въ
-                    новой вкладкѣ съ данными изъ этой формы и утверждённой подачи, а файлъ остаётся только на вашемъ
-                    компьютерѣ (въ систему не попадаетъ)
+                    официальный путь: скачайте бланки кафедры, заполните въ Word, распечатайте и подпишите у
+                    руководителя — готовые листы идутъ въ бумажный пакетъ, а PDF-версія въходитъ въ составъ диплома
+                    при выгрузкѣ.
                   </p>
-
-                  <Collapse open={showDocs}>
-                    <div className="pt-5 space-y-5">
-                      <div>
-                        <p className="font-display text-[10px] uppercase tracking-[0.3em] text-muted-foreground mb-3">
-                          Титульный листъ
-                        </p>
-                        <div className="grid sm:grid-cols-2 gap-3">
-                          <DocField label="Институтъ / университетъ" value={titlePage.institute ?? ''} onChange={(v) => setTitlePage({ ...titlePage, institute: v })} rows={1} />
-                          <DocField label="Факультетъ" value={titlePage.faculty ?? ''} onChange={(v) => setTitlePage({ ...titlePage, faculty: v })} rows={1} />
-                          <DocField label="Кафедра" value={titlePage.department ?? ''} onChange={(v) => setTitlePage({ ...titlePage, department: v })} rows={1} />
-                          <DocField label="Направленіе / специальность" value={titlePage.program ?? ''} onChange={(v) => setTitlePage({ ...titlePage, program: v })} rows={1} />
-                          <DocField label="Студентъ (ФИО)" value={titlePage.author ?? ''} onChange={(v) => setTitlePage({ ...titlePage, author: v })} rows={1} />
-                          <DocField label="Руководитель (ФИО, степень)" value={titlePage.supervisor ?? ''} onChange={(v) => setTitlePage({ ...titlePage, supervisor: v })} rows={1} />
-                          <DocField label="Городъ" value={titlePage.city ?? ''} onChange={(v) => setTitlePage({ ...titlePage, city: v })} rows={1} />
-                          <DocField label="Годъ" value={titlePage.year ?? ''} onChange={(v) => setTitlePage({ ...titlePage, year: v })} rows={1} />
-                        </div>
-                      </div>
-                      <div>
-                        <p className="font-display text-[10px] uppercase tracking-[0.3em] text-muted-foreground mb-3">
-                          Заданіе
-                        </p>
-                        <div className="grid sm:grid-cols-2 gap-3">
-                          <DocField label="Дата выдачи" value={assignment.issued_on ?? ''} onChange={(v) => setAssignment({ ...assignment, issued_on: v })} rows={1} />
-                          <DocField label="Срокъ сдачи работы" value={assignment.due_on ?? ''} onChange={(v) => setAssignment({ ...assignment, due_on: v })} rows={1} />
-                        </div>
-                        <div className="mt-3 space-y-3">
-                          <DocField label="Исходные данные къ работе" value={assignment.source_data ?? ''} onChange={(v) => setAssignment({ ...assignment, source_data: v })} rows={3} />
-                          <DocField label="Перечень подлежащихъ разработкѣ вопросовъ (по строкамъ)" value={assignment.questions ?? ''} onChange={(v) => setAssignment({ ...assignment, questions: v })} rows={5} />
-                          <DocField label="Календарный планъ (по строкамъ: этапъ — срокъ)" value={assignment.calendar_plan ?? ''} onChange={(v) => setAssignment({ ...assignment, calendar_plan: v })} rows={5} />
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          onClick={() => saveDocs(true)}
-                          disabled={busy !== ''}
-                          title="Сохранить поля и пометить «передано» — руководитель увидитъ чип «заданіе заполнено» на Нормоконтроле"
-                          className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#4A6B3A]/60 bg-[#4A6B3A]/10 text-[#3E5A30] transition-all duration-200 hover:bg-[#4A6B3A]/20 disabled:opacity-40"
-                        >
-                          {busy === 'docs' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
-                          сохранить и передать на проверку
-                        </button>
-                        <button
-                          onClick={() => saveDocs(false)}
-                          disabled={busy !== ''}
-                          title="Сохранить безъ пометки «передано» — данные останутся у васъ, можно продолжить позже"
-                          className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border bg-card border-border text-muted-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200 disabled:opacity-40"
-                        >
-                          сохранить черновикъ
-                        </button>
-                      </div>
-                    </div>
-                  </Collapse>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {docsSubmitted ? (
+                      <button
+                        onClick={() => toggleSubmitted(false)}
+                        disabled={busy !== ''}
+                        title="Снять отметку — например, если бланки ещё правятся"
+                        className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border bg-card border-border text-muted-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200 disabled:opacity-40"
+                      >
+                        {busy === 'docs' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />}
+                        снять отметку «передано»
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => toggleSubmitted(true)}
+                        disabled={busy !== ''}
+                        title="Отметить документы готовыми — руководитель получитъ уведомленіе на Нормоконтроле (чипъ «заданіе заполнено»)"
+                        className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#4A6B3A]/60 bg-[#4A6B3A]/10 text-[#3E5A30] transition-all duration-200 hover:bg-[#4A6B3A]/20 disabled:opacity-40"
+                      >
+                        {busy === 'docs' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                        документы готовы — уведомить руководителя
+                      </button>
+                    )}
+                  </div>
                 </>
               ) : (
                 <p className="font-quote italic text-sm text-muted-foreground py-6 text-center">
@@ -473,7 +400,8 @@ export default function StudentDocumentsPage() {
                 <div className="mt-4 space-y-4">
                   <div className="space-y-3">
                     <p className="font-quote italic text-sm text-muted-foreground">
-                      только .pdf до 100 МБ · проверяетъ руководитель, решеніе увидите въ спискѣ ниже
+                      только .pdf до 100 МБ · титульный листъ и заданіе входяте въ составъ диплома · проверяетъ
+                      руководитель, решеніе увидите въ спискѣ ниже
                     </p>
                     <div className="flex flex-wrap items-center gap-3">
                       <label className="inline-flex items-center gap-1.5 h-8 px-3 cursor-pointer select-none font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground transition-all duration-200 hover:border-[#8C2F1B] hover:text-[#8C2F1B]">
