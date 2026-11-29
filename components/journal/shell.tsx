@@ -42,9 +42,9 @@ export default async function JournalShell({
   const fullName = profile.full_name || user.email || ''
 
   /* Шагъ 6: «Документы» — титульный листъ, заданіе и PDF съ нормоконтролемъ.
-     У студента — «Документы» (шаблоны кафедры + загрузка PDF),
-     у наставника — «Нормоконтроль» (он же нормоконтролёр — решеніе заказчика).
-     Пункт шага 7 («Защита») появится вместе со своимъ шагомъ. */
+     Шагъ 7: «Защита» — предзащита, библиотека, дни и запись, вѣдомость.
+     У студента и наставника — свои разделы «Защита»; канцелярія ведётъ
+     комиссію, отметки и дни на /secretary/defense (пункт и у замзава). */
 
   const menuItems = [
     { href: '/dashboard', label: 'Дашбордъ' },
@@ -54,6 +54,7 @@ export default async function JournalShell({
           { href: '/supervisor/topics', label: 'Темы ВКР' },
           { href: '/deputy/cycles', label: 'Даты' },
           { href: '/deputy/screenings', label: 'Просмотры' },
+          { href: '/secretary/defense', label: 'Защита' },
         ]
       : []),
     ...(role === 'supervisor'
@@ -63,6 +64,7 @@ export default async function JournalShell({
           { href: '/supervisor/screenings', label: 'Просмотры' },
           { href: '/supervisor/codereview', label: 'Ревью кода' },
           { href: '/supervisor/normcontrol', label: 'Нормоконтроль' },
+          { href: '/supervisor/defense', label: 'Защита' },
         ]
       : []),
 
@@ -71,6 +73,7 @@ export default async function JournalShell({
           { href: '/secretary/orders', label: 'Приказы' },
           { href: '/secretary/cycles', label: 'Циклы' },
           { href: '/secretary/screenings', label: 'Просмотры' },
+          { href: '/secretary/defense', label: 'Защита' },
         ]
       : []),
     ...(role === 'student'
@@ -79,6 +82,7 @@ export default async function JournalShell({
           { href: '/student/bibliography', label: 'Литература' },
           { href: '/student/my-work', label: 'Моя работа' },
           { href: '/student/documents', label: 'Документы' },
+          { href: '/student/defense', label: 'Защита' },
         ]
       : []),
   ]

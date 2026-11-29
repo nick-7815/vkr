@@ -159,3 +159,10 @@ html {
 .overflow-x-auto {
   scrollbar-gutter: auto;
 }
+
+/* ── Печатные страницы (/print/…): кнопку и обёртку не печатаем ── */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
