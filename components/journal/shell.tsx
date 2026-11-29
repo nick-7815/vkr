@@ -41,10 +41,10 @@ export default async function JournalShell({
   const role = profile.role || 'student'
   const fullName = profile.full_name || user.email || ''
 
-  /* Шаг 4: «просмотры преподавателей» — отдельной роли нет.
-     Меню у всех преподавателей-наставников одно и то же: «Просмотры» —
-     новый раздел; у кого нет карточек, увидит там, что канцелярия ещё
-     не назначила его рецензентом. Остальное не тронуто. */
+  /* Шагъ 5а: «архивъ съ кодомъ» без ИИ (LLM-ревью отложено отдельным блоком).
+     У студента — «Моя работа» (загрузка версий, замечанія руководителя),
+     у наставника — «Ревью кода». Пункты шагов 6–7 («Нормоконтроль», «Защита»)
+     появятся вместе со своими шагами. Остальное не тронуто. */
 
   const menuItems = [
     { href: '/dashboard', label: 'Дашбордъ' },
@@ -61,6 +61,7 @@ export default async function JournalShell({
           { href: '/supervisor/topics', label: 'Мои темы' },
           { href: '/supervisor/bibliography', label: 'Литература' },
           { href: '/supervisor/screenings', label: 'Просмотры' },
+          { href: '/supervisor/codereview', label: 'Ревью кода' },
         ]
       : []),
 
