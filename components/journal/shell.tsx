@@ -43,8 +43,9 @@ export default async function JournalShell({
 
   /* Шагъ 6: «Документы» — титульный листъ, заданіе и PDF съ нормоконтролемъ.
      Шагъ 7: «Защита» — предзащита, библиотека, дни и запись, вѣдомость.
-     У студента и наставника — свои разделы «Защита»; канцелярія ведётъ
-     комиссію, отметки и дни на /secretary/defense (пункт и у замзава). */
+     Шагъ 8: «Измененія» — заявленія о сменѣ темы и приказы-измененія
+     на /secretary/changes (пункт и у замзава); студентъ и наставникъ
+     видятъ заявленія въ своихъ «Темахъ». */
 
   const menuItems = [
     { href: '/dashboard', label: 'Дашбордъ' },
@@ -54,6 +55,7 @@ export default async function JournalShell({
           { href: '/supervisor/topics', label: 'Темы ВКР' },
           { href: '/deputy/cycles', label: 'Даты' },
           { href: '/deputy/screenings', label: 'Просмотры' },
+          { href: '/secretary/changes', label: 'Измененія' },
           { href: '/secretary/defense', label: 'Защита' },
         ]
       : []),
@@ -71,6 +73,7 @@ export default async function JournalShell({
     ...(role === 'secretary'
       ? [
           { href: '/secretary/orders', label: 'Приказы' },
+          { href: '/secretary/changes', label: 'Измененія' },
           { href: '/secretary/cycles', label: 'Циклы' },
           { href: '/secretary/screenings', label: 'Просмотры' },
           { href: '/secretary/defense', label: 'Защита' },

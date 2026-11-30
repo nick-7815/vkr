@@ -3,10 +3,10 @@ import Papa from 'papaparse'
 import { createClient } from '@/lib/supabase/client'
 import NoticeToast from '@/components/notice-toast'
 import { useState, useEffect, useRef } from 'react'
-import { createTopic, updateTopic, deleteTopic, importTopicsFromCsv, submitStudent, cancelApplication } from './actions'
+import { createTopic, updateTopic, deleteTopic, importTopicsFromCsv, submitStudent, cancelApplication, signTopicChange, rejectTopicChange } from './actions'
 import {
   Loader2, Plus, BookOpen, AlertCircle, CheckCircle2, X,
-  ChevronDown, ChevronUp, Pencil, Trash2, FileDown, UserPlus, Ban,
+  ChevronDown, ChevronUp, Pencil, Trash2, FileDown, UserPlus, Ban, PenLine,
 } from 'lucide-react'
 
 /* ── Типы ── */
@@ -43,6 +43,26 @@ const STATUS_LABELS: Record<string, string> = {
   catalog: 'В каталоге',
   approved: 'Утверждена',
   rejected: 'Отклонена',
+}
+
+const CHANGE_LABELS: Record<string, string> = {
+  pending: 'Подано',
+  supervisor_ok: 'Подписано руководителемъ',
+  head_ok: 'Согласовано зав. кафедрой',
+  in_order: 'В приказѣ-измененіи',
+  applied: 'Изменено приказомъ',
+  rejected: 'Отклонено',
+}
+
+type ChangeRequest = {
+  id: string
+  status: string
+  old_title: string
+  new_title: string
+  reason: string
+  decided_note: string | null
+  student: { full_name: string } | null
+  change_order: { order_no: string | null; order_date: string | null } | null
 }
 
 /* ── Декор ── */
@@ -181,6 +201,13 @@ export default function SupervisorTopicsPage() {
   const [submitBusy, setSubmitBusy] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
+  // заявленія о сменѣ темы (шагъ 8)
+  const [changeRequests, setChangeRequests] = useState<ChangeRequest[]>([])
+  const [signBusyId, setSignBusyId] = useState<string | null>(null)
+  const [rejecting, setRejecting] = useState<ChangeRequest | null>(null)
+  const [rejectNote, setRejectNote] = useState('')
+  const [rejectBusy, setRejectBusy] = useState(false)
+
   // при ошибке — скролл к баннеру, чтобы её точно увидели
   const noticeRef = useRef<HTMLDivElement | null>(null)
   const showError = (text: string) => {
@@ -206,6 +233,33 @@ export default function SupervisorTopicsPage() {
       return
     }
     setCancelling(null)
+    loadAll()
+  }
+
+  /* ── заявленія о сменѣ темы: виза и отказ ── */
+  const doSignChange = async (id: string) => {
+    setSignBusyId(id)
+    const result = await signTopicChange(id)
+    setSignBusyId(null)
+    if (!result.success) {
+      showError(result.error || 'Ошибка визы')
+      return
+    }
+    setNotice({ type: 'ok', text: 'Виза поставлена — заявление можно нести зав. кафедрой' })
+    loadAll()
+  }
+
+  const doRejectChange = async () => {
+    if (!rejecting) return
+    setRejectBusy(true)
+    const result = await rejectTopicChange(rejecting.id, rejectNote)
+    setRejectBusy(false)
+    if (!result.success) {
+      showError(result.error || 'Ошибка отказа')
+      return
+    }
+    setRejecting(null)
+    setRejectNote('')
     loadAll()
   }
 
@@ -264,8 +318,18 @@ export default function SupervisorTopicsPage() {
         .eq('cycle_id', cycleData.id)
         .order('created_at', { ascending: false })
       setApplications((appsData as unknown as Application[]) || [])
+
+      // заявленія о сменѣ темы: наставник видит своих студентов (RLS),
+      // замзав — все (канцелярская политика)
+      const { data: changesData } = await supabase
+        .from('topic_changes')
+        .select('id, status, old_title, new_title, reason, decided_note, student:profiles!topic_changes_student_id_fkey(full_name), change_order:change_orders(order_no, order_date)')
+        .eq('cycle_id', cycleData.id)
+        .order('created_at', { ascending: false })
+      setChangeRequests((changesData as unknown as ChangeRequest[]) || [])
     } else {
       setApplications([])
+      setChangeRequests([])
     }
 
     setLoading(false)
@@ -963,6 +1027,86 @@ export default function SupervisorTopicsPage() {
 
 
 
+      {/* ── Заявленія о сменѣ темы (шагъ 8) ── */}
+      {changeRequests.length > 0 && (
+        <div className="relative border border-[#B08D46]/50 bg-card p-1.5 shadow-[0_1px_2px_rgba(43,33,24,0.06),0_18px_44px_-22px_rgba(43,33,24,0.3)] animate-fade-up [animation-delay:120ms]">
+          <Corners />
+          <div className="border border-border px-6 py-5">
+            <p className="text-center text-[10px] uppercase tracking-[0.3em] text-muted-foreground pb-3 border-b border-border mb-2">
+              Заявленія о сменѣ темы · {changeRequests.length}
+            </p>
+            <div className="space-y-3">
+              {changeRequests.map((cr, i) => (
+                <div
+                  key={cr.id}
+                  className="border border-border px-5 py-4 flex items-start gap-4 animate-fade-up"
+                  style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-[15px] font-bold">
+                      {cr.student?.full_name || 'Студентъ'}
+                    </p>
+                    <p className="text-sm mt-1 font-quote">
+                      <span className="text-muted-foreground line-through decoration-[#8C2F1B]/40">«{cr.old_title}»</span>
+                      {' → '}
+                      <span className="font-bold">«{cr.new_title}»</span>
+                    </p>
+                    <p className="font-quote italic text-xs text-muted-foreground mt-1">
+                      причина: {cr.reason}
+                    </p>
+                    {cr.status === 'rejected' && cr.decided_note && (
+                      <div className="mt-2 inline-block border border-[#8C2F1B]/50 bg-[#8C2F1B]/5 px-3 py-1.5 -rotate-1">
+                        <p className="font-display text-[9px] uppercase tracking-[0.18em] text-[#8C2F1B]">Отказъ</p>
+                        <p className="font-quote italic text-xs text-red-900 mt-0.5 whitespace-pre-wrap">{cr.decided_note}</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col items-end gap-2 shrink-0">
+                    <span
+                      className={`inline-block font-display text-[9px] uppercase tracking-[0.18em] px-2.5 py-1 border ${
+                        cr.status === 'rejected'
+                          ? 'border-[#8C2F1B]/60 bg-[#8C2F1B]/5 text-[#8C2F1B]'
+                          : cr.status === 'applied'
+                            ? 'border-[#3E5A30]/60 bg-[#3E5A30]/10 text-[#3E5A30]'
+                            : 'border-[#B08D46]/60 bg-[#B08D46]/10 text-[#8A6B2F]'
+                      }`}
+                    >
+                      {CHANGE_LABELS[cr.status] ?? cr.status}
+                    </span>
+                    {myRole === 'supervisor' && cr.status === 'pending' && (
+                      <button
+                        onClick={() => doSignChange(cr.id)}
+                        disabled={signBusyId === cr.id}
+                        title="Подписал заявление — поставить визу"
+                        className="inline-flex items-center gap-1.5 border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] font-display text-[10px] uppercase tracking-[0.15em] px-3 py-2 transition-all duration-200 hover:bg-[#7A2715] active:scale-[0.99] disabled:opacity-50"
+                      >
+                        <PenLine className="w-3.5 h-3.5" />
+                        {signBusyId === cr.id ? 'Ставится...' : 'Визирую'}
+                      </button>
+                    )}
+                    {myRole === 'supervisor' && (cr.status === 'pending' || cr.status === 'supervisor_ok') && (
+                      <button
+                        onClick={() => { setRejecting(cr); setRejectNote('') }}
+                        title="Отклонить заявление"
+                        className="inline-flex items-center gap-1.5 border border-[#8C2F1B]/60 text-[#8C2F1B] bg-[#8C2F1B]/5 px-3 py-2 font-display text-[10px] uppercase tracking-[0.15em] hover:bg-[#8C2F1B] hover:text-[#F3EDDF] transition-colors"
+                      >
+                        <Ban className="w-3.5 h-3.5" />
+                        Отказъ
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {myRole === 'supervisor' && changeRequests.some((cr) => cr.status === 'pending') && (
+                <p className="font-quote italic text-xs text-muted-foreground pt-1">
+                  подпись на бумаге — и виза въ системѣ; дальше зав. кафедрой и приказъ-измененіе вест канцеляріи
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Каталог тем ── */}
       <div className="relative">
         <span
@@ -1245,6 +1389,69 @@ export default function SupervisorTopicsPage() {
         </div>
       )}
       
+      {/* ── Отказ на заявленіе о сменѣ темы (модаль) ── */}
+      {rejecting && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setRejecting(null)}
+        >
+          <div
+            className="relative w-full max-w-md bg-card border border-[#B08D46]/50 p-1.5 shadow-[0_24px_60px_-20px_rgba(43,33,24,0.5)] animate-fade-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Corners />
+            <div className="border border-border px-7 py-6">
+              <button
+                onClick={() => setRejecting(null)}
+                className="absolute top-3 right-3 text-muted-foreground hover:text-foreground transition-colors"
+                aria-label="Закрыть"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <p className="text-center text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+                Отказъ на заявленіе
+              </p>
+              <h2 className="font-display text-lg font-bold tracking-tight text-center mt-2 leading-snug">
+                {rejecting.student?.full_name}
+              </h2>
+              <p className="font-quote italic text-sm text-muted-foreground text-center mt-2">
+                «{rejecting.old_title}» → «{rejecting.new_title}»
+              </p>
+
+              <div className="mt-5 space-y-1.5">
+                <FieldLabel htmlFor="reject-note">Причина отказа (студент её увидит)</FieldLabel>
+                <textarea
+                  id="reject-note"
+                  value={rejectNote}
+                  onChange={(e) => setRejectNote(e.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  placeholder="Почему тема не меняется..."
+                  className="w-full bg-[#FAF5E8] border border-input px-3.5 py-2.5 text-sm outline-none transition-all duration-200 focus:border-[#8C2F1B] focus:ring-3 focus:ring-[#8C2F1B]/10 disabled:opacity-50 resize-none"
+                />
+              </div>
+
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => setRejecting(null)}
+                  className="h-11 border border-[#B08D46]/60 bg-card text-foreground font-display text-[11px] uppercase tracking-[0.2em] transition-all hover:border-[#8C2F1B] active:scale-[0.99]"
+                >
+                  Отмена
+                </button>
+                <button
+                  onClick={doRejectChange}
+                  disabled={rejectBusy || !rejectNote.trim()}
+                  className="h-11 border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] font-display text-[11px] uppercase tracking-[0.2em] transition-all hover:bg-[#7A2715] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2"
+                >
+                  {rejectBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Отклонить'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Подпись ── */}
       <p className="text-right font-quote italic text-xs text-muted-foreground/80 animate-fade-in [animation-delay:600ms]">
         Первый кругъ: темы без фамилий студентов — подача отдельно

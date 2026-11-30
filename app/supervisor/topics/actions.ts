@@ -415,3 +415,88 @@ export async function cancelApplication(applicationId: string) {
 
   return { success: true }
 }
+
+/* ── Шагъ 8: виза руководителя на заявленіи о сменѣ темы ──
+   Руководитель подписывает бумагу лично; въ системѣ — отметка факта
+   подписи (guardъ-триггер въ БД пропускаетъ только его въхи и отказъ
+   до визы зав. кафедрой). Зам. зав. визу руководителя не ставитъ. */
+export async function signTopicChange(changeId: string) {
+  const { userId, role } = await requireSupervisorOrDeputy()
+  if (role !== 'supervisor') {
+    return { success: false, error: 'Визу руководителя ставитъ самъ руководитель' }
+  }
+
+  const supabase = await createClient()
+
+  const { data: change } = await supabase
+    .from('topic_changes')
+    .select('id, status, application_id, application:applications(topic:topics(supervisor_id))')
+    .eq('id', changeId)
+    .maybeSingle()
+
+  // RLS: чужое заявленіе не видно — «не найдено» = «не вашъ студентъ»
+  if (!change) {
+    return { success: false, error: 'Заявление не найдено' }
+  }
+  if (change.status !== 'pending') {
+    return { success: false, error: 'Виза ставится только на заявление со статусом «Подано»' }
+  }
+  const topicData = (change.application as unknown as { topic: { supervisor_id: string } | null } | null)?.topic
+  if (topicData?.supervisor_id !== userId) {
+    return { success: false, error: 'Студент не вашъ — виза недоступна' }
+  }
+
+  const { error } = await supabase
+    .from('topic_changes')
+    .update({ status: 'supervisor_ok', supervisor_signed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq('id', changeId)
+
+  if (error) {
+    return { success: false, error: error.message }
+  }
+
+  return { success: true }
+}
+
+/* ── Отказ руководителя (с заметкой, до визы зав. кафедрой) ── */
+export async function rejectTopicChange(changeId: string, note: string) {
+  const { userId, role } = await requireSupervisorOrDeputy()
+  if (role !== 'supervisor') {
+    return { success: false, error: 'Отказъ ставитъ самъ руководитель' }
+  }
+
+  const supabase = await createClient()
+
+  const why = note.trim()
+  if (!why) {
+    return { success: false, error: 'Укажите причину отказа' }
+  }
+
+  const { data: change } = await supabase
+    .from('topic_changes')
+    .select('id, status, application_id, application:applications(topic:topics(supervisor_id))')
+    .eq('id', changeId)
+    .maybeSingle()
+
+  if (!change) {
+    return { success: false, error: 'Заявление не найдено' }
+  }
+  if (change.status !== 'pending' && change.status !== 'supervisor_ok') {
+    return { success: false, error: 'Отказ возможен только до визы зав. кафедрой' }
+  }
+  const topicData = (change.application as unknown as { topic: { supervisor_id: string } | null } | null)?.topic
+  if (topicData?.supervisor_id !== userId) {
+    return { success: false, error: 'Студент не вашъ — отказ недоступен' }
+  }
+
+  const { error } = await supabase
+    .from('topic_changes')
+    .update({ status: 'rejected', decided_note: why, updated_at: new Date().toISOString() })
+    .eq('id', changeId)
+
+  if (error) {
+    return { success: false, error: error.message }
+  }
+
+  return { success: true }
+}

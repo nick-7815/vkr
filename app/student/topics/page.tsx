@@ -3,8 +3,8 @@
 import { createClient } from '@/lib/supabase/client'
 import NoticeToast from '@/components/notice-toast'
 import { useState, useEffect, useMemo } from 'react'
-import { Loader2, Search, CheckCircle2, AlertCircle, ScrollText } from 'lucide-react'
-import { submitOwnApplication, withdrawOwnApplication } from './actions'
+import { Loader2, Search, CheckCircle2, AlertCircle, ScrollText, FileText, X } from 'lucide-react'
+import { submitOwnApplication, withdrawOwnApplication, submitTopicChange, cancelTopicChange } from './actions'
 
 type Topic = {
   id: string
@@ -21,11 +21,30 @@ type MyApp = {
   topic: { title: string; supervisor: { full_name: string } | null } | null
 }
 
+type TopicChange = {
+  id: string
+  status: string
+  old_title: string
+  new_title: string
+  reason: string
+  decided_note: string | null
+  change_order: { order_no: string | null; order_date: string | null } | null
+}
+
 const STATUS_LABELS: Record<string, string> = {
   submitted: 'Подано',
   in_order: 'В приказе',
   approved: 'Утверждено',
   published: 'Утверждено приказом',
+}
+
+const CHANGE_LABELS: Record<string, string> = {
+  pending: 'Подано · ждёт визы руководителя',
+  supervisor_ok: 'Подписано руководителемъ',
+  head_ok: 'Согласовано зав. кафедрой',
+  in_order: 'Въ приказѣ-измененіи',
+  applied: 'Изменено приказомъ',
+  rejected: 'Отклонено',
 }
 
 /* ── Декор ── */
@@ -57,10 +76,19 @@ export default function StudentTopicsPage() {
   const [windowOpen, setWindowOpen] = useState(false)
   const [topics, setTopics] = useState<Topic[]>([])
   const [myApp, setMyApp] = useState<MyApp | null>(null)
+  const [myChange, setMyChange] = useState<TopicChange | null>(null)
   const [search, setSearch] = useState('')
   const [busyTopic, setBusyTopic] = useState<string | null>(null)
   const [withdrawing, setWithdrawing] = useState(false)
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  /* ── форма заявленія о сменѣ темы ── */
+  const [changeMode, setChangeMode] = useState<'catalog' | 'own'>('catalog')
+  const [changeTopicId, setChangeTopicId] = useState('')
+  const [changeTitle, setChangeTitle] = useState('')
+  const [changeReason, setChangeReason] = useState('')
+  const [busyChange, setBusyChange] = useState(false)
+  const [cancellingChange, setCancellingChange] = useState(false)
 
   useEffect(() => {
     loadAll()
@@ -107,6 +135,17 @@ export default function StudentTopicsPage() {
         .limit(1)
         .maybeSingle()
       setMyApp((app as unknown as MyApp) || null)
+
+      // заявленіе о сменѣ темы (последнее — активное или итогъ)
+      const { data: tc } = await supabase
+        .from('topic_changes')
+        .select('id, status, old_title, new_title, reason, decided_note, change_order:change_orders(order_no, order_date)')
+        .eq('cycle_id', c.id)
+        .eq('student_id', user?.id ?? '00000000-0000-0000-0000-000000000000')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      setMyChange((tc as unknown as TopicChange) || null)
     }
 
     setLoading(false)
@@ -136,6 +175,43 @@ export default function StudentTopicsPage() {
       return
     }
     setNotice({ type: 'ok', text: 'Подача отозвана — можно выбрать другую тему' })
+    loadAll()
+  }
+
+  /* ── заявленіе о сменѣ темы ── */
+  const submitChange = async () => {
+    if (!cycle) return
+    setBusyChange(true)
+    setNotice(null)
+    const result = await submitTopicChange(
+      cycle.id,
+      changeMode === 'catalog' ? changeTopicId || null : null,
+      changeMode === 'own' ? changeTitle : null,
+      changeReason,
+    )
+    setBusyChange(false)
+    if (!result.success) {
+      setNotice({ type: 'err', text: result.error || 'Ошибка подачи заявления' })
+      return
+    }
+    setNotice({ type: 'ok', text: 'Заявление подано — распечатайте и несите руководителю на подпись' })
+    setChangeReason('')
+    setChangeTitle('')
+    setChangeTopicId('')
+    loadAll()
+  }
+
+  const cancelChange = async () => {
+    if (!myChange) return
+    setCancellingChange(true)
+    setNotice(null)
+    const result = await cancelTopicChange(myChange.id)
+    setCancellingChange(false)
+    if (!result.success) {
+      setNotice({ type: 'err', text: result.error || 'Ошибка отмены' })
+      return
+    }
+    setNotice({ type: 'ok', text: 'Заявление отменено' })
     loadAll()
   }
 
@@ -256,6 +332,148 @@ export default function StudentTopicsPage() {
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Измененіе темы (после приказа) ── */}
+      {myApp?.status === 'published' && (
+        <div className="relative border border-[#B08D46]/50 bg-card p-1.5 shadow-[0_1px_2px_rgba(43,33,24,0.06),0_18px_44px_-22px_rgba(43,33,24,0.3)] animate-fade-up [animation-delay:120ms]">
+          <Corners />
+          <div className="border border-border px-6 py-5">
+            <p className="font-display text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+              Измененіе темы
+            </p>
+
+            {/* — активно: ждёт виз / в приказе — */}
+            {myChange && ['pending', 'supervisor_ok', 'head_ok', 'in_order'].includes(myChange.status) && (
+              <div className="mt-3 space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-display text-[9px] uppercase tracking-[0.18em] px-2.5 py-1 border border-[#B08D46]/60 bg-[#B08D46]/10 text-[#8A6B2F]">
+                    {CHANGE_LABELS[myChange.status] ?? myChange.status}
+                  </span>
+                  <a
+                    href={`/print/topic-change?change=${myChange.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] font-display text-[10px] uppercase tracking-[0.18em] px-4 py-2 transition-all duration-200 hover:bg-[#7A2715] active:scale-[0.99]"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    заявленіе въ печатномъ видѣ ↗
+                  </a>
+                  {myChange.status === 'pending' && (
+                    <button
+                      onClick={cancelChange}
+                      disabled={cancellingChange}
+                      className="inline-flex items-center gap-1.5 border border-[#8C2F1B]/60 text-[#8C2F1B] bg-[#8C2F1B]/5 px-3 py-2 font-display text-[10px] uppercase tracking-[0.18em] hover:bg-[#8C2F1B] hover:text-[#F3EDDF] transition-colors disabled:opacity-50"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      {cancellingChange ? 'Отменяется...' : 'Отменить'}
+                    </button>
+                  )}
+                </div>
+                <div className="text-sm font-quote">
+                  <p className="text-muted-foreground line-through decoration-[#8C2F1B]/40">
+                    «{myChange.old_title}»
+                  </p>
+                  <p className="font-bold mt-1">«{myChange.new_title}»</p>
+                  <p className="font-quote italic text-xs text-muted-foreground mt-1.5">
+                    причина: {myChange.reason}
+                  </p>
+                </div>
+                <p className="font-quote italic text-xs text-muted-foreground">
+                  распечатайте заявление, подпишите и несите руководителю — дальше визы и приказъ-измененіе вест канцеляріи
+                </p>
+              </div>
+            )}
+
+            {/* — готово: изменено приказомъ — */}
+            {myChange?.status === 'applied' && (
+              <div className="mt-3 space-y-2">
+                <span className="inline-flex items-center gap-2 font-display text-[9px] uppercase tracking-[0.18em] px-2.5 py-1 border border-[#3E5A30]/60 bg-[#3E5A30]/10 text-[#3E5A30]">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Изменено приказомъ{myChange.change_order?.order_no ? ` №${myChange.change_order.order_no}` : ''}
+                  {myChange.change_order?.order_date ? ` отъ ${fmtDate(myChange.change_order.order_date)}` : ''}
+                </span>
+                <p className="text-sm font-quote">
+                  <span className="text-muted-foreground line-through decoration-[#8C2F1B]/40">«{myChange.old_title}»</span>
+                  {' → '}
+                  <span className="font-bold">«{myChange.new_title}»</span>
+                </p>
+              </div>
+            )}
+
+            {/* — отказ или новое заявление: форма — */}
+            {(!myChange || myChange.status === 'rejected') && (
+              <div className="mt-3 space-y-3">
+                {myChange?.status === 'rejected' && (
+                  <div className="inline-block border border-[#8C2F1B]/50 bg-[#8C2F1B]/5 px-3 py-1.5 -rotate-1">
+                    <p className="font-display text-[9px] uppercase tracking-[0.18em] text-[#8C2F1B]">
+                      Отклонено
+                    </p>
+                    <p className="font-quote italic text-xs text-red-900 mt-0.5 whitespace-pre-wrap">
+                      {myChange.decided_note || 'без поясненія'}
+                    </p>
+                  </div>
+                )}
+                <p className="font-quote italic text-xs text-muted-foreground">
+                  тема уже утверждена приказомъ — смена только черезъ заявление: виза руководителя → виза зав. кафедрой → приказъ-измененіе
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(['catalog', 'own'] as const).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => setChangeMode(m)}
+                      className={`border px-3 py-1.5 font-display text-[10px] uppercase tracking-[0.15em] transition-colors ${
+                        changeMode === m
+                          ? 'border-[#B08D46] bg-[#B08D46]/10 text-[#8A6B2F]'
+                          : 'border-border text-muted-foreground hover:border-[#B08D46]/60'
+                      }`}
+                    >
+                      {m === 'catalog' ? 'тема изъ каталога' : 'своя формулировка'}
+                    </button>
+                  ))}
+                </div>
+                {changeMode === 'catalog' ? (
+                  <select
+                    value={changeTopicId}
+                    onChange={(e) => setChangeTopicId(e.target.value)}
+                    className="w-full max-w-xl h-10 bg-[#FAF5E8] border border-input px-3 text-sm font-quote outline-none transition-all duration-200 focus:border-[#8C2F1B] focus:ring-3 focus:ring-[#8C2F1B]/10"
+                  >
+                    <option value="">— выберите свободную тему —</option>
+                    {topics.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title} · {t.supervisor?.full_name || 'наставникъ не указанъ'}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={changeTitle}
+                    onChange={(e) => setChangeTitle(e.target.value)}
+                    placeholder="Точная формулировка новой темы..."
+                    maxLength={300}
+                    className="w-full max-w-xl h-10 bg-[#FAF5E8] border border-input px-3 text-sm font-quote outline-none transition-all duration-200 focus:border-[#8C2F1B] focus:ring-3 focus:ring-[#8C2F1B]/10 placeholder:text-muted-foreground/50"
+                  />
+                )}
+                <textarea
+                  value={changeReason}
+                  onChange={(e) => setChangeReason(e.target.value)}
+                  placeholder="Причина смены темы (для заявления)..."
+                  rows={2}
+                  maxLength={1000}
+                  className="w-full max-w-xl bg-[#FAF5E8] border border-input px-3 py-2 text-sm font-quote outline-none transition-all duration-200 focus:border-[#8C2F1B] focus:ring-3 focus:ring-[#8C2F1B]/10 placeholder:text-muted-foreground/50"
+                />
+                <button
+                  onClick={submitChange}
+                  disabled={busyChange || (changeMode === 'catalog' && !changeTopicId)}
+                  className="border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] font-display text-[10px] uppercase tracking-[0.18em] px-4 py-2.5 transition-all duration-200 hover:bg-[#7A2715] active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {busyChange ? 'Вносится...' : 'Подать заявление'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

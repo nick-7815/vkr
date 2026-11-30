@@ -148,3 +148,100 @@ export async function withdrawOwnApplication(applicationId: string) {
 
   return { success: true }
 }
+
+/* ── Шагъ 8: подать заявление о смене темы ──
+   Тема утверждена приказомъ (published) — меняется только черезъ
+   заявление → виза руководителя → виза зав. кафедрой → приказъ-измененіе.
+   Формулировка: свободная тема изъ каталога (newTopicId) или своя
+   (newTopicId = null, текстъ въ newTitle). Печатную форму генерирует
+   /print/topic-change. */
+export async function submitTopicChange(
+  cycleId: string,
+  newTopicId: string | null,
+  newTitle: string | null,
+  reason: string,
+) {
+  const userId = await requireStudent()
+  const supabase = await createClient()
+
+  // своя утверждённая подача
+  const { data: app } = await supabase
+    .from('applications')
+    .select('id, status, topic_id, final_title')
+    .eq('cycle_id', cycleId)
+    .eq('student_id', userId)
+    .limit(1)
+    .maybeSingle()
+
+  if (!app) {
+    return { success: false, error: 'Подача не найдена' }
+  }
+  if (app.status !== 'published') {
+    return { success: false, error: 'Смена темы доступна только после утверждения приказом' }
+  }
+
+  // тема изъ каталога должна быть свободна
+  let finalNewTitle = (newTitle ?? '').trim()
+  if (newTopicId) {
+    const { data: t } = await supabase
+      .from('topics')
+      .select('id, title, status')
+      .eq('id', newTopicId)
+      .maybeSingle()
+    if (!t || t.status !== 'catalog') {
+      return { success: false, error: 'Тема изъ каталога недоступна (уже утверждена приказом)' }
+    }
+    finalNewTitle = t.title
+  }
+  if (finalNewTitle.length < 5) {
+    return { success: false, error: 'Укажите новую тему (не менее 5 знаков)' }
+  }
+  if (finalNewTitle === app.final_title) {
+    return { success: false, error: 'Новая тема совпадает съ текущей' }
+  }
+  const why = reason.trim()
+  if (why.length < 10) {
+    return { success: false, error: 'Опишите причину смены темы подробнее' }
+  }
+
+  const { error } = await supabase.from('topic_changes').insert({
+    cycle_id: cycleId,
+    student_id: userId,
+    application_id: app.id,
+    old_topic_id: app.topic_id,
+    old_title: app.final_title,
+    new_topic_id: newTopicId,
+    new_title: finalNewTitle,
+    reason: why,
+    status: 'pending',
+  })
+
+  if (error) {
+    if (error.message.includes('topic_changes_one_active')) {
+      return { success: false, error: 'У вас уже есть заявление о смене темы' }
+    }
+    return { success: false, error: error.message }
+  }
+
+  return { success: true }
+}
+
+/* ── Отменить своё заявление (пока не визировано) ── */
+export async function cancelTopicChange(changeId: string) {
+  await requireStudent()
+  const supabase = await createClient()
+
+  // RLS: студент удаляет только своё и только «подано»;
+  // .select('id') возвращает удалённые строки — 0 строк = не удалено
+  const { data: deleted, error } = await supabase
+    .from('topic_changes')
+    .delete()
+    .eq('id', changeId)
+    .select('id')
+
+  if (error || !deleted || deleted.length === 0) {
+    return { success: false, error: 'Отменить можно только заявление, которое ещё не подписано руководителем' }
+  }
+
+  return { success: true }
+}
