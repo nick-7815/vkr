@@ -347,8 +347,22 @@ export default function StudentTopicsPage() {
 
             {/* — активно: ждёт виз / в приказе — */}
             {myChange && ['pending', 'supervisor_ok', 'head_ok', 'in_order'].includes(myChange.status) && (
-              <div className="mt-3 space-y-3">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-quote">
+                    <p className="text-muted-foreground line-through decoration-[#8C2F1B]/40">
+                      «{myChange.old_title}»
+                    </p>
+                    <p className="font-bold mt-1">«{myChange.new_title}»</p>
+                    <p className="font-quote italic text-xs text-muted-foreground mt-1.5">
+                      причина: {myChange.reason}
+                    </p>
+                  </div>
+                  <p className="font-quote italic text-xs text-muted-foreground mt-3 max-w-xl">
+                    распечатайте заявление, подпишите и несите руководителю — дальше визы и приказъ-измененіе вест канцеляріи
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-2 shrink-0">
                   <span className="font-display text-[9px] uppercase tracking-[0.18em] px-2.5 py-1 border border-[#B08D46]/60 bg-[#B08D46]/10 text-[#8A6B2F]">
                     {CHANGE_LABELS[myChange.status] ?? myChange.status}
                   </span>
@@ -365,25 +379,13 @@ export default function StudentTopicsPage() {
                     <button
                       onClick={cancelChange}
                       disabled={cancellingChange}
-                      className="inline-flex items-center gap-1.5 border border-[#8C2F1B]/60 text-[#8C2F1B] bg-[#8C2F1B]/5 px-3 py-2 font-display text-[10px] uppercase tracking-[0.18em] hover:bg-[#8C2F1B] hover:text-[#F3EDDF] transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 border border-[#B08D46]/50 text-muted-foreground px-3 py-2 font-display text-[10px] uppercase tracking-[0.15em] hover:text-[#8C2F1B] hover:border-[#8C2F1B] transition-colors disabled:opacity-50"
                     >
                       <X className="w-3.5 h-3.5" />
                       {cancellingChange ? 'Отменяется...' : 'Отменить'}
                     </button>
                   )}
                 </div>
-                <div className="text-sm font-quote">
-                  <p className="text-muted-foreground line-through decoration-[#8C2F1B]/40">
-                    «{myChange.old_title}»
-                  </p>
-                  <p className="font-bold mt-1">«{myChange.new_title}»</p>
-                  <p className="font-quote italic text-xs text-muted-foreground mt-1.5">
-                    причина: {myChange.reason}
-                  </p>
-                </div>
-                <p className="font-quote italic text-xs text-muted-foreground">
-                  распечатайте заявление, подпишите и несите руководителю — дальше визы и приказъ-измененіе вест канцеляріи
-                </p>
               </div>
             )}
 
