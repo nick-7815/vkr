@@ -465,13 +465,15 @@ export default function StudentTopicsPage() {
                   maxLength={1000}
                   className="w-full max-w-xl bg-[#FAF5E8] border border-input px-3 py-2 text-sm font-quote outline-none transition-all duration-200 focus:border-[#8C2F1B] focus:ring-3 focus:ring-[#8C2F1B]/10 placeholder:text-muted-foreground/50"
                 />
-                <button
-                  onClick={submitChange}
-                  disabled={busyChange || (changeMode === 'catalog' && !changeTopicId)}
-                  className="border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] font-display text-[10px] uppercase tracking-[0.18em] px-4 py-2.5 transition-all duration-200 hover:bg-[#7A2715] active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  {busyChange ? 'Вносится...' : 'Подать заявление'}
-                </button>
+                <div>
+                  <button
+                    onClick={submitChange}
+                    disabled={busyChange || (changeMode === 'catalog' && !changeTopicId)}
+                    className="border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] font-display text-[10px] uppercase tracking-[0.18em] px-4 py-2.5 transition-all duration-200 hover:bg-[#7A2715] active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {busyChange ? 'Вносится...' : 'Подать заявление'}
+                  </button>
+                </div>
               </div>
             )}
           </div>
