@@ -15,7 +15,7 @@ import {
   X, ChevronDown, BookUser, Download,
 } from 'lucide-react'
 import { buildGostLine } from '@/lib/gost'
-import { bookDefense, cancelBooking } from './actions'
+import { bookDefense, cancelBooking, markLibrarySent, markBound } from './actions'
 
 type MyApp = {
   final_title: string | null
@@ -255,6 +255,24 @@ export default function StudentDefensePage() {
     setBusy('')
   }
 
+  const doMarkSent = async () => {
+    if (!cycle) return
+    setBusy('sent')
+    const res = await markLibrarySent(cycle.id)
+    say(res.ok, res.message ?? (res.ok ? 'Готово' : 'Ошибка'))
+    if (res.ok) await loadAll()
+    setBusy('')
+  }
+
+  const doMarkBound = async () => {
+    if (!cycle) return
+    setBusy('bound')
+    const res = await markBound(cycle.id)
+    say(res.ok, res.message ?? (res.ok ? 'Готово' : 'Ошибка'))
+    if (res.ok) await loadAll()
+    setBusy('')
+  }
+
   /* ── Скачать списокъ литературы въ Word (.doc) ── */
   const downloadBibDoc = () => {
     if (bibLines.length === 0) return
@@ -409,6 +427,8 @@ export default function StudentDefensePage() {
                 Списокъ литературы · библиотека
                 {rec?.library_signed_at ? (
                   <Chip label={`подписано · ${fmtStamp(rec.library_signed_at)}`} cls="border-[#4A6B3A]/50 text-[#3E5A30] bg-[#4A6B3A]/10" />
+                ) : rec?.library_sent_at ? (
+                  <Chip label="въ библиотекѣ · ждётъ подписи" cls="border-[#B08D46]/60 text-muted-foreground" />
                 ) : verdict === 'admitted' ? (
                   <Chip label="нужно отнести въ библиотеку" cls="border-[#B08D46]/60 text-muted-foreground" />
                 ) : (
@@ -443,11 +463,24 @@ export default function StudentDefensePage() {
                       {busy === 'bib' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                       скачать спискомъ (.doc)
                     </button>
+                    {rec?.library_sent_at ? (
+                      <Chip label={`сданъ · ${fmtStamp(rec.library_sent_at)}`} cls="border-[#4A6B3A]/50 text-[#3E5A30] bg-[#4A6B3A]/10" />
+                    ) : (
+                      <button
+                        onClick={doMarkSent}
+                        disabled={busy !== ''}
+                        title="Отметить: списокъ переданъ въ библиотеку — распечатайте/скачайте его и отнесите"
+                        className={BTN_LATUN}
+                      >
+                        {busy === 'sent' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookUser className="w-3.5 h-3.5" />}
+                        отметить «сданъ въ библиотеку»
+                      </button>
+                    )}
                   </div>
                   <p className="font-quote italic text-xs text-muted-foreground mt-2.5">
-                    распечатайте списокъ по ГОСТъ (или скачайте .doc и поправьте въ Word) и отнесите его въ
-                    библиотеку; когда списокъ подпишутъ, канцелярія поставитъ отметку «подписано» — откроется
-                    сшиваніе.
+                    распечатайте списокъ по ГОСТъ (или скачайте .doc и поправьте въ Word), отнесите его въ
+                    библиотеку и отметьте это кнопкой; когда списокъ подпишутъ, канцелярія поставитъ отметку
+                    «подписано» — откроется сшиваніе.
                   </p>
                 </>
               ) : (
@@ -479,12 +512,33 @@ export default function StudentDefensePage() {
                     работа сшита и подписана зав. кафедрой · {fmtStamp(rec.head_signed_at)} — запись на защиту открыта
                   </p>
                 ) : rec?.library_signed_at ? (
-                  <p className="font-quote italic text-sm text-muted-foreground flex items-center gap-1.5">
-                    <Scissors className="w-3.5 h-3.5" />
-                    сшейте работу и лично отнесите её зав. кафедрой на подпись (не позднее, чемъ за недѣлю до начала
-                    защитъ); какъ только подпись будетъ поставлена, канцелярія отметитъ это въ системѣ — откроется
-                    запись на защиту.
-                  </p>
+                  <div className="space-y-3">
+                    {rec?.bound_at ? (
+                      <p className="font-quote italic text-sm text-[#3E5A30] flex items-center gap-1.5">
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        отмечено: работа сшита · {fmtStamp(rec.bound_at)} — отнесите её зав. кафедрой на подпись;
+                        послѣ подписи откроется запись на защиту.
+                      </p>
+                    ) : (
+                      <>
+                        <p className="font-quote italic text-sm text-muted-foreground flex items-center gap-1.5">
+                          <Scissors className="w-3.5 h-3.5" />
+                          сшейте работу (подписанный библиотекой списокъ — въ составъ работы) и лично отнесите её
+                          зав. кафедрой на подпись (не позднее, чемъ за недѣлю до начала защитъ); какъ только
+                          подпись будетъ поставлена, канцелярія отметитъ это въ системѣ — откроется запись на защиту.
+                        </p>
+                        <button
+                          onClick={doMarkBound}
+                          disabled={busy !== ''}
+                          title="Отметить: работа сшита и готова къ передаче зав. кафедрой"
+                          className={BTN_LATUN}
+                        >
+                          {busy === 'bound' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Scissors className="w-3.5 h-3.5" />}
+                          отметить «работа сшита»
+                        </button>
+                      </>
+                    )}
+                  </div>
                 ) : (
                   <p className="font-quote italic text-sm text-muted-foreground">
                     Шагъ откроется послѣ подписи библиотекой списка литературы.

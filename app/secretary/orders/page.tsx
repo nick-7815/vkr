@@ -417,6 +417,15 @@ export default function SecretaryOrdersPage() {
 
                       {/* кнопки lifecycle */}
                       <div className="flex items-center gap-1.5">
+                        <a
+                          href={`/print/order?order=${order.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Печать проекта приказа (макет №1750-ст)"
+                          className="p-2 border border-[#B08D46]/50 text-muted-foreground hover:text-[#8C2F1B] hover:border-[#8C2F1B] transition-colors"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                        </a>
                         {order.status === 'draft' && (
                           <>
                             <button

@@ -1,6 +1,6 @@
 'use client'
 
-/* ── Шаги 7–8. Печатные документы ──
+/* ── Шаги 7–8 + печатный проектъ приказа. Печатные документы ──
    Маршрут вне «Журнала» (без меню) — чистый листъ A4 для печати в PDF:
    /print/bibliography?cycle=…        — списокъ литературы по ГОСТ Р 7.0.5-2008
                                         для библиотеки (sendTask на дорожкѣ
@@ -10,13 +10,22 @@
                                         студентъ печатаетъ и подписываетъ,
                                         възы руководителя и зав. кафедрой —
                                         на бумагѣ,
+   /print/order?order=…               — печатный проектъ основного приказа
+                                        (канцелярія) по макету №1750-ст:
+                                        шапка Минобрнауки/ВолгГТУ, ПРИКАЗЪ,
+                                        городъ/дата/№, преамбула, таблица
+                                        № / ФИО / тема / руководитель;
    /print/order-change?co=…           — проектъ приказа-измененія (канцелярія)
-                                        въ видѣ №334-ст / №516-ст.
+                                        въ видѣ №334-ст / №516-ст: пункты =
+                                        номера строкъ студентовъ въ основномъ
+                                        приказѣ, «изложить въ слѣдующей
+                                        редакціи», основаніе — заявленія.
    Титульный листъ и заданіе — официальные .doc бланки кафедры
    (public/templates), въ системѣ не генерируются. Студент печатает
    свой списокъ; руководитель — своих студентов (?student=… проверяется
    по темам). Печатные документы — на современной орфографии (подачные
-   документы вуза). */
+   документы вуза). № и дата реального приказа системой не хранятся —
+   на форме это подчёркнутые поля, канцелярія вноситъ ихъ передъ печатью. */
 
 import { createClient } from '@/lib/supabase/client'
 import { useState, useEffect, Suspense } from 'react'
@@ -35,11 +44,20 @@ type BibItem = {
 }
 type SheetRow = { name: string; title: string; supervisor: string; day: string | null; score: number | null; grade: number | null }
 type ChangeDoc = { studentName: string; oldTitle: string; newTitle: string; reason: string }
-type OrderChangeItem = { name: string; oldTitle: string; newTitle: string; supervisor: string }
-type OrderChangeDoc = { cycleName: string; orderNo: string | null; orderDate: string | null; items: OrderChangeItem[] }
+type OrderChangeItem = { line: number | null; name: string; newTitle: string; supervisor: string }
+type OrderChangeDoc = { orderNo: string | null; orderDate: string | null; items: OrderChangeItem[] }
+type OrderRow = { line: number; name: string; title: string; supervisor: string }
+type OrderDoc = { rows: OrderRow[] }
 
-type DocKind = 'bibliography' | 'gradesheet' | 'topic-change' | 'order-change'
-const DOCS: DocKind[] = ['bibliography', 'gradesheet', 'topic-change', 'order-change']
+type DocKind = 'bibliography' | 'gradesheet' | 'topic-change' | 'order-change' | 'order'
+const DOCS: DocKind[] = ['bibliography', 'gradesheet', 'topic-change', 'order-change', 'order']
+
+/* Канонический порядок строк приказа — алфавитный по ФИО студента (какъ въ №1750-ст).
+   Номеръ строки = номеръ пункта въ будущемъ приказе-измененіи, поэтому порядокъ общий
+   для обеихъ печатныхъ формъ. */
+function sortByName<T extends { name: string }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+}
 
 const A4: React.CSSProperties = {
   width: '210mm',
@@ -62,6 +80,7 @@ function PrintInner() {
   const studentParam = search?.get('student') ?? ''
   const changeParam = search?.get('change') ?? ''
   const coParam = search?.get('co') ?? ''
+  const orderParam = search?.get('order') ?? ''
 
   const [loading, setLoading] = useState(true)
   const [denied, setDenied] = useState(false)
@@ -72,6 +91,22 @@ function PrintInner() {
   const [cycleName, setCycleName] = useState('')
   const [changeDoc, setChangeDoc] = useState<ChangeDoc | null>(null)
   const [orderChangeDoc, setOrderChangeDoc] = useState<OrderChangeDoc | null>(null)
+  const [orderDoc, setOrderDoc] = useState<OrderDoc | null>(null)
+
+  /* редактируемые реквизиты печатной формы (система №/дату не хранитъ):
+     форма /print/order — №, дата, группа, преамбула, основаніе */
+  const [orderNoInput, setOrderNoInput] = useState('')
+  const [orderDateInput, setOrderDateInput] = useState('')
+  const [orderGroup, setOrderGroup] = useState('ИВТ-463')
+  const [orderPreamble, setOrderPreamble] = useState(
+    'Студентам 4 курса очно-нормативной формы обучения по направлению 09.03.01 «Информатика и вычислительная техника» профиль «Системная инженерия» для подготовки выпускной квалификационной работы, в соответствии с темами, поданными студентами.'
+  )
+  const [orderBasis, setOrderBasis] = useState(
+    'Основание: служебная записка заведующего кафедрой САПРиПК Щербакова М.В.'
+  )
+  /* форма /print/order-change — ссылка на основной приказъ (№ и дата) */
+  const [changeRefNo, setChangeRefNo] = useState('')
+  const [changeRefDate, setChangeRefDate] = useState('')
 
   useEffect(() => {
     const load = async () => {
@@ -87,6 +122,7 @@ function PrintInner() {
         (doc === 'bibliography' || doc === 'gradesheet') ? !!cycleId
         : doc === 'topic-change' ? !!changeParam
         : doc === 'order-change' ? !!coParam
+        : doc === 'order' ? !!orderParam
         : false
       if (!user || !hasParam || (needCycle && !cycleId)) {
         setDenied(true)
@@ -227,7 +263,11 @@ function PrintInner() {
         return
       }
 
-      /* ── Приказъ-измененіе: только канцелярія ── */
+      /* ── Приказъ-измененіе: только канцелярія ──
+         Номера пунктовъ = номера строкъ студентовъ въ основномъ
+         (опубликованномъ) приказѣ цикла — тотъ же алфавитный порядокъ,
+         что и въ /print/order. Приказа съ этимъ составомъ нѣтъ на стендѣ —
+         пунктъ печатается съ пустымъ номеромъ «____». */
       if (doc === 'order-change') {
         if (!chancery) {
           setDenied(true)
@@ -236,14 +276,14 @@ function PrintInner() {
         }
         const { data: co } = await supabase
           .from('change_orders')
-          .select('order_no, order_date, cycle:cycles(name)')
+          .select('order_no, order_date, cycle_id')
           .eq('id', coParam)
           .maybeSingle()
 
         const coRow = co as unknown as {
           order_no: string | null
           order_date: string | null
-          cycle: { name: string } | null
+          cycle_id: string
         } | null
         if (!coRow) {
           setDenied(true)
@@ -251,16 +291,43 @@ function PrintInner() {
           return
         }
 
+        /* номера строкъ основного приказа: опубликованные приказы цикла →
+           ихъ строки → студенты → алфавитный порядокъ → index app → строка */
+        const { data: pubOrders } = await supabase
+          .from('orders')
+          .select('id')
+          .eq('cycle_id', coRow.cycle_id)
+          .eq('status', 'published')
+        const pubIds = (pubOrders ?? []).map((o) => o.id)
+        const lineIndex = new Map<string, number>()
+        if (pubIds.length > 0) {
+          const { data: oiRows } = await supabase
+            .from('order_items')
+            .select('application_id')
+            .in('order_id', pubIds)
+          const oiAppIds = [...new Set((oiRows ?? []).map((r) => r.application_id))]
+          if (oiAppIds.length > 0) {
+            const { data: pubApps } = await supabase
+              .from('applications')
+              .select('id, student:profiles!applications_student_id_fkey(full_name)')
+              .in('id', oiAppIds)
+            const sorted = sortByName(
+              ((pubApps as unknown as { id: string; student: { full_name: string } | null }[]) ?? [])
+                .map((r) => ({ id: r.id, name: r.student?.full_name ?? '—' }))
+            )
+            sorted.forEach((r, i) => lineIndex.set(r.id, i + 1))
+          }
+        }
+
         const { data: itemsData } = await supabase
           .from('topic_changes')
-          .select('id, application_id, old_title, new_title, student:profiles!topic_changes_student_id_fkey(full_name)')
+          .select('id, application_id, new_title, student:profiles!topic_changes_student_id_fkey(full_name)')
           .eq('change_order_id', coParam)
           .order('created_at')
 
         const rawItems = (itemsData as unknown as {
           id: string
           application_id: string
-          old_title: string
           new_title: string
           student: { full_name: string } | null
         }[]) ?? []
@@ -284,19 +351,86 @@ function PrintInner() {
             supName = p?.full_name ?? '—'
           }
           out.push({
+            line: lineIndex.get(it.application_id) ?? null,
             name: it.student?.full_name ?? '—',
-            oldTitle: it.old_title,
             newTitle: it.new_title,
             supervisor: supName,
           })
         }
+        out.sort((a, b) => (a.line ?? 9999) - (b.line ?? 9999))
 
         setOrderChangeDoc({
-          cycleName: coRow.cycle?.name ?? '',
           orderNo: coRow.order_no,
           orderDate: coRow.order_date,
           items: out,
         })
+        setLoading(false)
+        return
+      }
+
+      /* ── Печатный проектъ основного приказа: только канцелярія ──
+         Строки — собственный составъ приказа (order_items), порядокъ
+         алфавитный; реквизиты №/дата — пустыя поля подъ вносъ. */
+      if (doc === 'order') {
+        if (!chancery) {
+          setDenied(true)
+          setLoading(false)
+          return
+        }
+        const { data: ord } = await supabase
+          .from('orders')
+          .select('id')
+          .eq('id', orderParam)
+          .maybeSingle()
+        if (!ord) {
+          setDenied(true)
+          setLoading(false)
+          return
+        }
+
+        const { data: oiRows } = await supabase
+          .from('order_items')
+          .select('application_id')
+          .eq('order_id', orderParam)
+        const appIds = [...new Set((oiRows ?? []).map((r) => r.application_id))]
+
+        const rows: OrderRow[] = []
+        if (appIds.length > 0) {
+          const { data: appsRows } = await supabase
+            .from('applications')
+            .select('id, final_title, student:profiles!applications_student_id_fkey(full_name), topic:topics(title, supervisor_id)')
+            .in('id', appIds)
+
+          const list = (appsRows as unknown as {
+            id: string
+            final_title: string | null
+            student: { full_name: string } | null
+            topic: { title: string; supervisor_id: string | null } | null
+          }[]) ?? []
+
+          const supIds = [...new Set(list.map((r) => r.topic?.supervisor_id).filter(Boolean))] as string[]
+          const supNames = new Map<string, string>()
+          if (supIds.length > 0) {
+            const { data: sups } = await supabase
+              .from('profiles')
+              .select('id, full_name')
+              .in('id', supIds)
+            for (const p of (sups ?? [])) supNames.set(p.id, p.full_name)
+          }
+
+          for (const r of list) {
+            rows.push({
+              line: 0,
+              name: r.student?.full_name ?? '—',
+              title: r.final_title || r.topic?.title || '—',
+              supervisor: r.topic?.supervisor_id ? supNames.get(r.topic.supervisor_id) ?? '—' : '—',
+            })
+          }
+        }
+        const sortedRows = sortByName(rows)
+        sortedRows.forEach((r, i) => { r.line = i + 1 })
+
+        setOrderDoc({ rows: sortedRows })
         setLoading(false)
         return
       }
@@ -460,40 +594,146 @@ function PrintInner() {
       {doc === 'order-change' && orderChangeDoc && (
         <div style={{ ...A4, fontSize: '12pt' }}>
           <div style={{ textAlign: 'center', fontSize: '10pt', lineHeight: 1.4 }}>
-            <p style={{ margin: 0, fontWeight: 700 }}>МИНИСТЕРСТВО НАУКИ И ВЫСШЕГО ОБРАЗОВАНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ</p>
-            <p style={{ margin: '4pt 0 0' }}>Федеральное государственное бюджетное образовательное учреждение высшего образования</p>
-            <p style={{ margin: '4pt 0 0', fontWeight: 700, fontSize: '12pt' }}>«Волгоградский государственный технический университет»</p>
+            <p style={{ margin: 0, fontWeight: 700 }}>МИНОБРНАУКИ РОССИИ</p>
+            <p style={{ margin: '4pt 0 0' }}>Федеральное государственное бюджетное</p>
+            <p style={{ margin: 0 }}>образовательное учреждение</p>
+            <p style={{ margin: 0 }}>высшего образования</p>
+            <p style={{ margin: '4pt 0 0', fontWeight: 700, fontSize: '12pt' }}>«ВОЛГОГРАДСКИЙ ГОСУДАРСТВЕННЫЙ</p>
+            <p style={{ margin: 0, fontWeight: 700, fontSize: '12pt' }}>ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»</p>
+            <p style={{ margin: '2pt 0 0' }}>(ВолгГТУ)</p>
           </div>
-          <p style={{ margin: '18mm 0 0', textAlign: 'center', fontWeight: 700, fontSize: '16pt', letterSpacing: '2pt' }}>
+          <p style={{ margin: '14mm 0 0', textAlign: 'center', fontWeight: 700, fontSize: '16pt', letterSpacing: '2pt' }}>
             ПРИКАЗ
           </p>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8mm', fontSize: '12pt' }}>
-            <span>«____» ______________ 20____ г.</span>
+          <p style={{ margin: '2mm 0 0', textAlign: 'center', fontSize: '12pt' }}>Волгоград</p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6mm', fontSize: '12pt' }}>
+            <span>
+              {orderChangeDoc.orderDate
+                ? `« ${new Date(orderChangeDoc.orderDate).toLocaleDateString('ru-RU')} » г.`
+                : '«____» ______________ 20____ г.'}
+            </span>
             <span>№ {orderChangeDoc.orderNo ?? '______________'}</span>
           </div>
-          <p style={{ margin: '12mm 0 0', textAlign: 'center', fontWeight: 700, fontSize: '13pt' }}>
-            О внесении изменений в приказ об утверждении тем<br />
-            выпускных квалификационных работ
+          <p style={{ margin: '10mm 0 0', textAlign: 'center', fontSize: '13pt' }}>
+            [О внесении изменений в приказ]
           </p>
-          <div style={{ marginTop: '12mm', fontSize: '13pt' }}>
-            <p style={{ margin: 0 }}>
-              Внести в приказ № ____________ от «____» ____________ 20____ г. следующие изменения:
-            </p>
-            <ol style={{ margin: '10pt 0 0', paddingLeft: '22pt', lineHeight: 1.55 }}>
-              {orderChangeDoc.items.map((it, i) => (
-                <li key={i} style={{ marginBottom: '8pt' }}>
-                  Студенту(ке) {it.name} исключить тему «{it.oldTitle}» и включить тему «{it.newTitle}» (руководитель {it.supervisor}).
-                </li>
-              ))}
-            </ol>
-            <p style={{ margin: '14pt 0 0' }}>
-              Основание: заявления студентов, согласование заведующего кафедрой.
-            </p>
+          <p style={{ margin: '10mm 0 0', fontSize: '13pt', fontWeight: 700 }}>ПРИКАЗЫВАЮ:</p>
+          <p style={{ margin: '6mm 0 0', fontSize: '13pt', lineHeight: 1.55 }}>
+            В связи с заявлениями студентов:{' '}
+            {(() => {
+              const known = orderChangeDoc.items.filter((it) => it.line != null).map((it) => it.line as number)
+              const label = orderChangeDoc.items.length > 1 ? 'пункты' : 'пункт'
+              return `${label} ${known.length > 0 ? known.join(', ') : '____'}`
+            })()}{' '}
+            приказа №{' '}
+            <input
+              value={changeRefNo}
+              onChange={(e) => setChangeRefNo(e.target.value)}
+              placeholder="№ основного приказа"
+              style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '32mm', padding: '0 2pt' }}
+            />{' '}
+            от{' '}
+            <input
+              value={changeRefDate}
+              onChange={(e) => setChangeRefDate(e.target.value)}
+              placeholder="дата"
+              style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '26mm', padding: '0 2pt' }}
+            />{' '}
+            г. «Об утверждении тем ВКР бакалавров и закреплении руководителей» изложить в следующей редакции:
+          </p>
+          <div style={{ marginTop: '6mm', fontSize: '13pt', lineHeight: 1.55 }}>
+            {orderChangeDoc.items.map((it, i) => (
+              <p key={i} style={{ margin: '0 0 6pt', textIndent: '14pt' }}>
+                {i === 0 ? '«' : ''}
+                {it.line ?? '____'}. {it.name} «{it.newTitle}» руководитель {it.supervisor}
+                {i === orderChangeDoc.items.length - 1 ? '».' : ';'}
+              </p>
+            ))}
           </div>
-          <div style={{ marginTop: '34mm', fontSize: '12pt' }}>
-            <p style={{ margin: 0 }}>
-              И.о. ректора ____________________ / ______________________________ /
-            </p>
+          <p style={{ margin: '10mm 0 0', fontSize: '13pt' }}>Основание: заявления студентов.</p>
+          <div style={{ marginTop: '28mm', fontSize: '12pt' }}>
+            <p style={{ margin: 0 }}>И.о. ректора университета ______________ / А.В. Навроцкий</p>
+          </div>
+        </div>
+      )}
+
+      {doc === 'order' && orderDoc && (
+        <div style={{ ...A4, fontSize: '12pt' }}>
+          <div style={{ textAlign: 'center', fontSize: '10pt', lineHeight: 1.4 }}>
+            <p style={{ margin: 0, fontWeight: 700 }}>МИНОБРНАУКИ РОССИИ</p>
+            <p style={{ margin: '4pt 0 0' }}>Федеральное государственное бюджетное</p>
+            <p style={{ margin: 0 }}>образовательное учреждение</p>
+            <p style={{ margin: 0 }}>высшего образования</p>
+            <p style={{ margin: '4pt 0 0', fontWeight: 700, fontSize: '12pt' }}>«ВОЛГОГРАДСКИЙ ГОСУДАРСТВЕННЫЙ</p>
+            <p style={{ margin: 0, fontWeight: 700, fontSize: '12pt' }}>ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»</p>
+            <p style={{ margin: '2pt 0 0' }}>(ВолгГТУ)</p>
+          </div>
+          <p style={{ margin: '14mm 0 0', textAlign: 'center', fontWeight: 700, fontSize: '16pt', letterSpacing: '2pt' }}>
+            ПРИКАЗ
+          </p>
+          <p style={{ margin: '2mm 0 0', textAlign: 'center', fontSize: '12pt' }}>Волгоград</p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6mm', fontSize: '12pt' }}>
+            <span>« ____ » ______________ 20____ г.</span>
+            <span>
+              №{' '}
+              <input
+                value={orderNoInput}
+                onChange={(e) => setOrderNoInput(e.target.value)}
+                placeholder="№ приказа"
+                style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '32mm', padding: '0 2pt' }}
+              />
+            </span>
+          </div>
+          <p style={{ margin: '10mm 0 0', textAlign: 'center', fontSize: '13pt' }}>
+            [Об утверждении тем ВКР бакалавров и закреплении руководителей]
+          </p>
+          <p style={{ margin: '10mm 0 0', fontSize: '13pt', fontWeight: 700 }}>ПРИКАЗЫВАЮ:</p>
+          <textarea
+            value={orderPreamble}
+            onChange={(e) => setOrderPreamble(e.target.value)}
+            rows={3}
+            style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '100%', marginTop: '4mm', padding: '0 2pt', resize: 'none' }}
+          />
+          <p style={{ margin: '8mm 0 0', fontSize: '13pt' }}>
+            Закрепить темы выпускной квалификационной работы и назначить руководителей:
+          </p>
+          <p style={{ margin: '8mm 0 4mm', fontSize: '13pt' }}>
+            <input
+              value={orderGroup}
+              onChange={(e) => setOrderGroup(e.target.value)}
+              placeholder="группа"
+              style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', fontWeight: 700, width: '40mm', padding: '0 2pt' }}
+            />
+          </p>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11pt' }}>
+            <thead>
+              <tr>
+                {['№', 'ФИО студентов', 'Наименование темы', 'ФИО и должность руководителя'].map((h) => (
+                  <th key={h} style={{ border: '1px solid #111', padding: '4pt 5pt', fontWeight: 700, textAlign: 'left' }}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(orderDoc.rows.length > 0 ? orderDoc.rows : [{ line: 0, name: '', title: '', supervisor: '' }]).map((r, i) => (
+                <tr key={i}>
+                  <td style={{ border: '1px solid #111', padding: '4pt 5pt', textAlign: 'center', width: '8mm' }}>{orderDoc.rows.length > 0 ? r.line : ''}</td>
+                  <td style={{ border: '1px solid #111', padding: '4pt 5pt', width: '32%' }}>{r.name}</td>
+                  <td style={{ border: '1px solid #111', padding: '4pt 5pt' }}>{r.title}</td>
+                  <td style={{ border: '1px solid #111', padding: '4pt 5pt', width: '24%' }}>{r.supervisor}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <textarea
+            value={orderBasis}
+            onChange={(e) => setOrderBasis(e.target.value)}
+            rows={2}
+            style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '100%', marginTop: '8mm', padding: '0 2pt', resize: 'none' }}
+          />
+          <div style={{ marginTop: '22mm', fontSize: '12pt' }}>
+            <p style={{ margin: 0 }}>И.о. ректора университета ______________ / А.В. Навроцкий</p>
           </div>
         </div>
       )}
