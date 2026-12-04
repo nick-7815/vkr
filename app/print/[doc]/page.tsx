@@ -639,52 +639,53 @@ function PrintInner() {
         </div>
       )}
 
-      {/* ── Титульный листъ пояснительной записки (бланкъ кафедры 2019, poyasnitelnaya_zapiska_…) ── */}
+      {/* ── Титульный листъ пояснительной записки (бланкъ кафедры 2019, poyasnitelnaya_zapiska_…) ──
+         вёрстка уплотнена: бланкъ умещается въ ОДИНЪ листъ A4 (иначе «Волгоградъ 20__ г.» уезжаетъ на стр. 2) ── */}
       {(doc === 'title-vkr' || doc === 'title-dp') && studDoc && (
-        <div style={{ ...A4, fontSize: '12.5pt', lineHeight: 1.45 }}>
-          <div style={{ textAlign: 'center', fontSize: '12pt', lineHeight: 1.35 }}>
+        <div style={{ ...A4, fontSize: '11pt', lineHeight: 1.3, padding: '18mm 16mm' }}>
+          <div style={{ textAlign: 'center', fontSize: '10.5pt', lineHeight: 1.3 }}>
             <p style={{ margin: 0 }}>Минобрнауки России</p>
             <p style={{ margin: '2pt 0 0' }}>Федеральное государственное бюджетное образовательное учреждение</p>
             <p style={{ margin: 0 }}>высшего образования</p>
             <p style={{ margin: '2pt 0 0', fontWeight: 700 }}>«Волгоградский государственный технический университет»</p>
           </div>
-          <div style={{ marginTop: '10mm', fontSize: '12pt' }}>
-            <p style={{ margin: '0 0 4mm' }}>Факультет <Uin value={tMeta.fac} on={(v) => setM('fac', v)} /></p>
+          <div style={{ marginTop: '5mm', fontSize: '11pt' }}>
+            <p style={{ margin: '0 0 3mm' }}>Факультет <Uin value={tMeta.fac} on={(v) => setM('fac', v)} /></p>
             <p style={{ margin: 0 }}>Кафедра <Uin value={tMeta.dep} on={(v) => setM('dep', v)} /></p>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10mm', fontSize: '11pt' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4mm', fontSize: '10.5pt' }}>
             <div style={{ width: '46%' }}>
               <p style={{ margin: 0, textIndent: '22mm' }}>Согласовано</p>
-              <p style={{ margin: '7mm 0 0' }}><Uin /></p>
+              <p style={{ margin: '3mm 0 0' }}><Uin /></p>
               <p style={BLAB}>(должность гл. специалиста предприятия)</p>
-              <div style={{ display: 'flex', gap: '8mm', marginTop: '7mm' }}>
+              <div style={{ display: 'flex', gap: '8mm', marginTop: '3mm' }}>
                 <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись)</p></div>
                 <div style={{ flex: 1.4 }}><Uin /><p style={BLAB}>(инициалы, фамилия)</p></div>
               </div>
-              <p style={{ margin: '7mm 0 0' }}>«______» ________________ 20___ г.</p>
+              <p style={{ margin: '3mm 0 0' }}>«______» ________________ 20___ г.</p>
             </div>
             <div style={{ width: '46%' }}>
               <p style={{ margin: 0 }}>Утверждаю</p>
               <p style={{ margin: '2mm 0 0' }}>Зав. кафедрой</p>
-              <div style={{ display: 'flex', gap: '8mm', marginTop: '9mm' }}>
+              <div style={{ display: 'flex', gap: '8mm', marginTop: '4mm' }}>
                 <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись)</p></div>
                 <div style={{ flex: 1.4 }}><Uin /><p style={BLAB}>(инициалы, фамилия)</p></div>
               </div>
-              <p style={{ margin: '7mm 0 0' }}>«______» ________________ 20___ г.</p>
+              <p style={{ margin: '3mm 0 0' }}>«______» ________________ 20___ г.</p>
             </div>
           </div>
-          <p style={{ margin: '14mm 0 0', textAlign: 'center', fontWeight: 700, fontSize: '14pt', letterSpacing: '1pt' }}>
+          <p style={{ margin: '4mm 0 0', textAlign: 'center', fontWeight: 700, fontSize: '12.5pt', letterSpacing: '1pt' }}>
             ПОЯСНИТЕЛЬНАЯ ЗАПИСКА
           </p>
-          <div style={{ marginTop: '5mm', fontSize: '12pt' }}>
+          <div style={{ marginTop: '2mm', fontSize: '11pt' }}>
             <p style={{ margin: 0 }}>
-              к <Uin value={tWorkKind} on={setTWorkKind} w="60mm" /> на тему
+              к <Uin value={tWorkKind} on={setTWorkKind} w="78mm" /> на тему
             </p>
             <p style={{ ...BLAB, marginLeft: '5mm' }}>(наименование вида работы)</p>
-            <div style={{ marginTop: '4mm' }}>
+            <div style={{ marginTop: '2mm' }}>
               <Uta value={studDoc.title} on={(v) => setStudDoc({ ...studDoc, title: v })} rows={2} />
             </div>
-            <div style={{ marginTop: '6mm', display: 'flex', alignItems: 'flex-end', gap: '10mm' }}>
+            <div style={{ marginTop: '3mm', display: 'flex', alignItems: 'flex-end', gap: '10mm' }}>
               <span style={{ whiteSpace: 'nowrap' }}>Автор</span>
               <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
               <div style={{ flex: 1.6 }}>
@@ -692,23 +693,23 @@ function PrintInner() {
                 <p style={BLAB}>(фамилия, имя, отчество)</p>
               </div>
             </div>
-            <p style={{ margin: '5mm 0 0' }}>
+            <p style={{ margin: '2.5mm 0 0' }}>
               Обозначение <Uin value={tMeta.desig} on={(v) => setM('desig', v)} w="65mm" />
               <span style={{ fontSize: '7.5pt', color: '#555' }}>(код документа)</span>
             </p>
-            <p style={{ margin: '5mm 0 0' }}>
+            <p style={{ margin: '2.5mm 0 0' }}>
               Группа <Uin value={tMeta.group} on={(v) => setM('group', v)} w="48mm" />
               <span style={{ fontSize: '7.5pt', color: '#555' }}>(шифр группы)</span>
             </p>
-            <div style={{ marginTop: '5mm' }}>
+            <div style={{ marginTop: '2.5mm' }}>
               <p style={{ margin: 0 }}>{isDp ? 'Специальность' : 'Направление'} <Uin value={tMeta.dir} on={(v) => setM('dir', v)} /></p>
               <p style={BLAB}>
                 {isDp ? '(код по ОКСО, наименование специальности и специализации)' : '(код и наименование направления, наименование программы (профиля))'}
               </p>
-              <div style={{ marginTop: '3mm' }}><Uin /></div>
-              <div style={{ marginTop: '3mm' }}><Uin /></div>
+              <div style={{ marginTop: '1.5mm' }}><Uin /></div>
+              <div style={{ marginTop: '1.5mm' }}><Uin /></div>
             </div>
-            <div style={{ marginTop: '6mm', display: 'flex', alignItems: 'flex-end', gap: '8mm' }}>
+            <div style={{ marginTop: '3mm', display: 'flex', alignItems: 'flex-end', gap: '8mm' }}>
               <span style={{ whiteSpace: 'nowrap' }}>{isDp ? 'Руководитель работы (проекта)' : 'Руководитель работы'}</span>
               <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
               <div style={{ flex: 1.3 }}>
@@ -716,59 +717,60 @@ function PrintInner() {
                 <p style={BLAB}>(инициалы и фамилия)</p>
               </div>
             </div>
-            <div style={{ marginTop: '7mm' }}>
+            <div style={{ marginTop: '3mm' }}>
               <p style={{ margin: 0 }}>Консультанты по разделам:</p>
               {[0, 1, 2].map((i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'flex-end', gap: '5mm', marginTop: '6mm' }}>
+                <div key={i} style={{ display: 'flex', alignItems: 'flex-end', gap: '5mm', marginTop: '3mm' }}>
                   <div style={{ flex: 2 }}><Uin /><p style={BLAB}>(краткое наименование раздела)</p></div>
                   <div style={{ flex: 1.2 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
                   <div style={{ flex: 1.2 }}><Uin /><p style={BLAB}>(инициалы и фамилия)</p></div>
                 </div>
               ))}
             </div>
-            <div style={{ marginTop: '8mm', display: 'flex', alignItems: 'flex-end', gap: '8mm' }}>
+            <div style={{ marginTop: '3mm', display: 'flex', alignItems: 'flex-end', gap: '8mm' }}>
               <span style={{ whiteSpace: 'nowrap' }}>Нормоконтролер</span>
               <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись, дата подписания)</p></div>
               <div style={{ flex: 1.3 }}><Uin /><p style={BLAB}>(инициалы и фамилия)</p></div>
             </div>
-            <p style={{ margin: '18mm 0 0', textAlign: 'center' }}>Волгоград 20___ г.</p>
+            <p style={{ margin: '3mm 0 0', textAlign: 'center' }}>Волгоград 20___ г.</p>
           </div>
         </div>
       )}
 
-      {/* ── Заданіе на работу (бланкъ кафедры 2019, zadanie_na_…): листъ 1 — реквизиты и содержаніе, листъ 2 — графматеріалъ ── */}
+      {/* ── Заданіе на работу (бланкъ кафедры 2019, zadanie_na_…): листъ 1 — реквизиты и содержаніе, листъ 2 — графматеріалъ.
+         вёрстка уплотнена: каждый листъ умещается въ A4 (листъ 1 иначе переливаетъ «Содержаніе» на стр. 2) ── */}
       {(doc === 'assignment-vkr' || doc === 'assignment-dp') && studDoc && (
         <>
-          <div style={{ ...A4, fontSize: '12.5pt', lineHeight: 1.5 }}>
-            <div style={{ textAlign: 'center', fontSize: '12pt', lineHeight: 1.35 }}>
+          <div style={{ ...A4, fontSize: '11.5pt', lineHeight: 1.35, padding: '18mm 16mm' }}>
+            <div style={{ textAlign: 'center', fontSize: '11pt', lineHeight: 1.3 }}>
               <p style={{ margin: 0 }}>Минобрнауки России</p>
               <p style={{ margin: '2pt 0 0' }}>Федеральное государственное бюджетное образовательное учреждение</p>
               <p style={{ margin: 0 }}>высшего образования</p>
               <p style={{ margin: '2pt 0 0', fontWeight: 700 }}>«Волгоградский государственный технический университет»</p>
             </div>
-            <p style={{ margin: '8mm 0 0', fontSize: '12pt' }}>Кафедра <Uin value={tMeta.dep} on={(v) => setM('dep', v)} /></p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6mm', fontSize: '11pt' }}>
+            <p style={{ margin: '5mm 0 0', fontSize: '11pt' }}>Кафедра <Uin value={tMeta.dep} on={(v) => setM('dep', v)} /></p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4mm', fontSize: '10.5pt' }}>
               <div style={{ width: '62mm' }}>
                 <p style={{ margin: 0 }}>Утверждаю</p>
-                <p style={{ margin: '2mm 0 0' }}>Зав. кафедрой</p>
-                <div style={{ display: 'flex', gap: '5mm', marginTop: '8mm' }}>
+                <p style={{ margin: '1.5mm 0 0' }}>Зав. кафедрой</p>
+                <div style={{ display: 'flex', gap: '5mm', marginTop: '4mm' }}>
                   <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись)</p></div>
                   <div style={{ flex: 1.4 }}><Uin /><p style={BLAB}>(инициалы, фамилия)</p></div>
                 </div>
-                <p style={{ margin: '6mm 0 0' }}>«____»___________20___ г.</p>
+                <p style={{ margin: '3mm 0 0' }}>«____»___________20___ г.</p>
               </div>
             </div>
             {isDp ? (
-              <div style={{ marginTop: '8mm', textAlign: 'center' }}>
-                <p style={{ margin: 0, fontWeight: 700, fontSize: '14pt' }}>Задание</p>
-                <p style={{ margin: '3mm 0 0' }}>на <Uin value={tWorkKind} on={setTWorkKind} /></p>
+              <div style={{ marginTop: '5mm', textAlign: 'center' }}>
+                <p style={{ margin: 0, fontWeight: 700, fontSize: '13pt' }}>Задание</p>
+                <p style={{ margin: '2mm 0 0' }}>на <Uin value={tWorkKind} on={setTWorkKind} /></p>
               </div>
             ) : (
-              <p style={{ margin: '10mm 0 0' }}>
+              <p style={{ margin: '7mm 0 0' }}>
                 Задание на <Uin value={tWorkKind} on={setTWorkKind} />
               </p>
             )}
-            <div style={{ marginTop: '5mm', fontSize: '12pt' }}>
+            <div style={{ marginTop: '4mm', fontSize: '11pt' }}>
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8mm' }}>
                 <span style={{ whiteSpace: 'nowrap' }}>Студент</span>
                 <div style={{ flex: 1 }}>
@@ -776,53 +778,53 @@ function PrintInner() {
                   <p style={BLAB}>(фамилия, имя, отчество)</p>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '18mm', marginTop: '5mm' }}>
+              <div style={{ display: 'flex', gap: '18mm', marginTop: '3.5mm' }}>
                 <span>Код кафедры <Uin value={tMeta.depCode} on={(v) => setM('depCode', v)} w="32mm" /></span>
                 <span>Группа <Uin value={tMeta.group} on={(v) => setM('group', v)} w="32mm" /></span>
               </div>
-              <div style={{ marginTop: '5mm' }}>
+              <div style={{ marginTop: '3.5mm' }}>
                 <p style={{ margin: 0 }}>Тема</p>
-                <div style={{ marginTop: '2mm' }}>
+                <div style={{ marginTop: '1.5mm' }}>
                   <Uta value={studDoc.title} on={(v) => setStudDoc({ ...studDoc, title: v })} rows={isDp ? 2 : 3} />
                 </div>
                 {isDp && (
-                  <p style={{ margin: '4mm 0 0' }}>Специальная часть <Uin value={tMeta.specPart} on={(v) => setM('specPart', v)} /></p>
+                  <p style={{ margin: '3mm 0 0' }}>Специальная часть <Uin value={tMeta.specPart} on={(v) => setM('specPart', v)} /></p>
                 )}
-                <p style={{ margin: '6mm 0 0' }}>
+                <p style={{ margin: '4mm 0 0' }}>
                   {isDp ? 'Утверждены' : 'Утверждена'} приказом по университету от{' '}
                   <Uin value={tMeta.orderDate} on={(v) => setM('orderDate', v)} w="30mm" ph="24.12.2025" /> №{' '}
                   <Uin value={tMeta.orderNo} on={(v) => setM('orderNo', v)} w="24mm" ph="1750-ст" />
                 </p>
-                <p style={{ margin: '5mm 0 0' }}>
+                <p style={{ margin: '3.5mm 0 0' }}>
                   Срок представления готовой работы{isDp ? ' (проекта)' : ''}{' '}
                   <Uin value={tMeta.deadline} on={(v) => setM('deadline', v)} w="42mm" />
                 </p>
                 <p style={{ ...BLAB, marginLeft: '5mm' }}>(дата, подпись студента)</p>
               </div>
-              <div style={{ marginTop: '7mm' }}>
+              <div style={{ marginTop: '5mm' }}>
                 <p style={{ margin: 0, fontWeight: 700 }}>Исходные данные для выполнения работы{isDp ? ' (проекта)' : ''}</p>
-                <div style={{ marginTop: '3mm' }}><Uta value={tMeta.source} on={(v) => setM('source', v)} rows={4} /></div>
+                <div style={{ marginTop: '2mm' }}><Uta value={tMeta.source} on={(v) => setM('source', v)} rows={3} /></div>
               </div>
-              <div style={{ marginTop: '6mm' }}>
+              <div style={{ marginTop: '4mm' }}>
                 <p style={{ margin: 0, fontWeight: 700 }}>Содержание основной части пояснительной записки</p>
-                <div style={{ marginTop: '3mm' }}><Uta value={tMeta.content} on={(v) => setM('content', v)} rows={13} /></div>
+                <div style={{ marginTop: '2mm' }}><Uta value={tMeta.content} on={(v) => setM('content', v)} rows={7} /></div>
               </div>
             </div>
           </div>
-          <div style={{ ...A4, fontSize: '12pt', lineHeight: 1.45, marginTop: '10mm' }}>
-            <p style={{ margin: 0, textAlign: 'center', fontWeight: 700, fontSize: '13pt' }}>
+          <div style={{ ...A4, fontSize: '11.5pt', lineHeight: 1.3, padding: '18mm 16mm', marginTop: '10mm' }}>
+            <p style={{ margin: 0, textAlign: 'center', fontWeight: 700, fontSize: '12.5pt' }}>
               Перечень графического материала
             </p>
             {tMeta.graph.map((g, i) => (
-              <div key={i} style={{ marginTop: '5mm' }}>
+              <div key={i} style={{ marginTop: '2mm' }}>
                 <div style={{ display: 'flex', gap: '4mm', alignItems: 'flex-end' }}>
                   <span style={{ whiteSpace: 'nowrap' }}>{i + 1})</span>
                   <Uin value={g} on={(v) => setG(i, v)} />
                 </div>
-                <div style={{ marginTop: '2mm', marginLeft: '9mm' }}><Uin /></div>
+                <div style={{ marginTop: '1.5mm', marginLeft: '9mm' }}><Uin /></div>
               </div>
             ))}
-            <div style={{ marginTop: '9mm', display: 'flex', alignItems: 'flex-end', gap: '8mm', fontSize: '12.5pt' }}>
+            <div style={{ marginTop: '6mm', display: 'flex', alignItems: 'flex-end', gap: '8mm', fontSize: '11.5pt' }}>
               <span style={{ whiteSpace: 'nowrap' }}>{isDp ? 'Руководитель работы (проекта)' : 'Руководитель работы'}</span>
               <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
               <div style={{ flex: 1.3 }}>
@@ -830,10 +832,10 @@ function PrintInner() {
                 <p style={BLAB}>(инициалы и фамилия)</p>
               </div>
             </div>
-            <div style={{ marginTop: '7mm', fontSize: '12.5pt' }}>
+            <div style={{ marginTop: '4mm', fontSize: '11.5pt' }}>
               <p style={{ margin: 0 }}>Консультанты по разделам:</p>
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'flex-end', gap: '5mm', marginTop: '6mm' }}>
+                <div key={i} style={{ display: 'flex', alignItems: 'flex-end', gap: '5mm', marginTop: '3.5mm' }}>
                   <div style={{ flex: 2 }}><Uin /><p style={BLAB}>(краткое наименование раздела)</p></div>
                   <div style={{ flex: 1.2 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
                   <div style={{ flex: 1.2 }}><Uin /><p style={BLAB}>(инициалы и фамилия)</p></div>
