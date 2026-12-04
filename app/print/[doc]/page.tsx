@@ -602,23 +602,25 @@ function PrintInner() {
             <p style={{ margin: 0, fontWeight: 700, fontSize: '12pt' }}>ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»</p>
             <p style={{ margin: '2pt 0 0' }}>(ВолгГТУ)</p>
           </div>
-          <p style={{ margin: '14mm 0 0', textAlign: 'center', fontWeight: 700, fontSize: '16pt', letterSpacing: '2pt' }}>
+          <div style={{ width: '40mm', borderBottom: '1px solid #111', margin: '5mm auto 0' }} />
+          <p style={{ margin: '12mm 0 0', textAlign: 'center', fontSize: '14pt', letterSpacing: '3pt' }}>
             ПРИКАЗ
           </p>
           <p style={{ margin: '2mm 0 0', textAlign: 'center', fontSize: '12pt' }}>Волгоград</p>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6mm', fontSize: '12pt' }}>
-            <span>
+          <div style={{ marginTop: '6mm', fontSize: '12pt', paddingLeft: '14mm' }}>
+            <p style={{ margin: 0 }}>
               {orderChangeDoc.orderDate
-                ? `« ${new Date(orderChangeDoc.orderDate).toLocaleDateString('ru-RU')} » г.`
+                ? (() => {
+                    const d = new Date(orderChangeDoc.orderDate)
+                    return `« ${String(d.getDate()).padStart(2, '0')} »  ${String(d.getMonth() + 1).padStart(2, '0')}  20 ${String(d.getFullYear()).slice(-2)}  г.`
+                  })()
                 : '«____» ______________ 20____ г.'}
-            </span>
-            <span>№ {orderChangeDoc.orderNo ?? '______________'}</span>
+            </p>
+            <p style={{ margin: '2mm 0 0', paddingLeft: '10mm' }}>№ {orderChangeDoc.orderNo ?? '______________'}</p>
           </div>
-          <p style={{ margin: '10mm 0 0', textAlign: 'center', fontSize: '13pt' }}>
-            [О внесении изменений в приказ]
-          </p>
-          <p style={{ margin: '10mm 0 0', fontSize: '13pt', fontWeight: 700 }}>ПРИКАЗЫВАЮ:</p>
-          <p style={{ margin: '6mm 0 0', fontSize: '13pt', lineHeight: 1.55 }}>
+          <p style={{ margin: '10mm 0 0', fontSize: '13pt' }}>[О внесении изменений в приказ]</p>
+          <p style={{ margin: '10mm 0 0', fontSize: '13pt', textIndent: '15mm' }}>ПРИКАЗЫВАЮ:</p>
+          <p style={{ margin: '6mm 0 0', fontSize: '13pt', lineHeight: 1.55, textAlign: 'justify' }}>
             В связи с заявлениями студентов:{' '}
             {(() => {
               const known = orderChangeDoc.items.filter((it) => it.line != null).map((it) => it.line as number)
@@ -629,7 +631,7 @@ function PrintInner() {
             <input
               value={changeRefNo}
               onChange={(e) => setChangeRefNo(e.target.value)}
-              placeholder="№ основного приказа"
+              placeholder="1750-ст"
               style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '32mm', padding: '0 2pt' }}
             />{' '}
             от{' '}
@@ -641,7 +643,7 @@ function PrintInner() {
             />{' '}
             г. «Об утверждении тем ВКР бакалавров и закреплении руководителей» изложить в следующей редакции:
           </p>
-          <div style={{ marginTop: '6mm', fontSize: '13pt', lineHeight: 1.55 }}>
+          <div style={{ marginTop: '6mm', fontSize: '13pt', lineHeight: 1.55, textAlign: 'justify' }}>
             {orderChangeDoc.items.map((it, i) => (
               <p key={i} style={{ margin: '0 0 6pt', textIndent: '14pt' }}>
                 {i === 0 ? '«' : ''}
@@ -650,9 +652,10 @@ function PrintInner() {
               </p>
             ))}
           </div>
-          <p style={{ margin: '10mm 0 0', fontSize: '13pt' }}>Основание: заявления студентов.</p>
-          <div style={{ marginTop: '28mm', fontSize: '12pt' }}>
-            <p style={{ margin: 0 }}>И.о. ректора университета ______________ / А.В. Навроцкий</p>
+          <p style={{ margin: '10mm 0 0', fontSize: '13pt', textIndent: '15mm' }}>Основание: заявления студентов.</p>
+          <div style={{ marginTop: '28mm', fontSize: '12pt', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingRight: '15%' }}>
+            <span>И.о. ректора университета</span>
+            <span>Навроцкий А.В.</span>
           </div>
         </div>
       )}
@@ -668,36 +671,37 @@ function PrintInner() {
             <p style={{ margin: 0, fontWeight: 700, fontSize: '12pt' }}>ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»</p>
             <p style={{ margin: '2pt 0 0' }}>(ВолгГТУ)</p>
           </div>
-          <p style={{ margin: '14mm 0 0', textAlign: 'center', fontWeight: 700, fontSize: '16pt', letterSpacing: '2pt' }}>
+          <div style={{ width: '40mm', borderBottom: '1px solid #111', margin: '5mm auto 0' }} />
+          <p style={{ margin: '12mm 0 0', textAlign: 'center', fontSize: '14pt', letterSpacing: '3pt' }}>
             ПРИКАЗ
           </p>
           <p style={{ margin: '2mm 0 0', textAlign: 'center', fontSize: '12pt' }}>Волгоград</p>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6mm', fontSize: '12pt' }}>
-            <span>« ____ » ______________ 20____ г.</span>
-            <span>
+          <div style={{ marginTop: '6mm', fontSize: '12pt', paddingLeft: '14mm' }}>
+            <p style={{ margin: 0 }}>« ____ » ______________ 20____ г.</p>
+            <p style={{ margin: '2mm 0 0', paddingLeft: '10mm' }}>
               №{' '}
               <input
                 value={orderNoInput}
                 onChange={(e) => setOrderNoInput(e.target.value)}
-                placeholder="№ приказа"
+                placeholder="1750-ст"
                 style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '32mm', padding: '0 2pt' }}
               />
-            </span>
+            </p>
           </div>
-          <p style={{ margin: '10mm 0 0', textAlign: 'center', fontSize: '13pt' }}>
+          <p style={{ margin: '10mm 0 0', fontSize: '13pt', maxWidth: '125mm' }}>
             [Об утверждении тем ВКР бакалавров и закреплении руководителей]
           </p>
-          <p style={{ margin: '10mm 0 0', fontSize: '13pt', fontWeight: 700 }}>ПРИКАЗЫВАЮ:</p>
+          <p style={{ margin: '10mm 0 0', fontSize: '13pt', textIndent: '15mm' }}>ПРИКАЗЫВАЮ:</p>
           <textarea
             value={orderPreamble}
             onChange={(e) => setOrderPreamble(e.target.value)}
             rows={3}
-            style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '100%', marginTop: '4mm', padding: '0 2pt', resize: 'none' }}
+            style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '100%', marginTop: '4mm', padding: '0 2pt', resize: 'none', textIndent: '15mm' }}
           />
-          <p style={{ margin: '8mm 0 0', fontSize: '13pt' }}>
+          <p style={{ margin: '8mm 0 0', fontSize: '13pt', textIndent: '15mm', textAlign: 'justify' }}>
             Закрепить темы выпускной квалификационной работы и назначить руководителей:
           </p>
-          <p style={{ margin: '8mm 0 4mm', fontSize: '13pt' }}>
+          <p style={{ margin: '8mm 0 4mm', fontSize: '13pt', paddingLeft: '15mm' }}>
             <input
               value={orderGroup}
               onChange={(e) => setOrderGroup(e.target.value)}
@@ -718,7 +722,7 @@ function PrintInner() {
             <tbody>
               {(orderDoc.rows.length > 0 ? orderDoc.rows : [{ line: 0, name: '', title: '', supervisor: '' }]).map((r, i) => (
                 <tr key={i}>
-                  <td style={{ border: '1px solid #111', padding: '4pt 5pt', textAlign: 'center', width: '8mm' }}>{orderDoc.rows.length > 0 ? r.line : ''}</td>
+                  <td style={{ border: '1px solid #111', padding: '4pt 5pt', textAlign: 'center', width: '8mm' }}>{orderDoc.rows.length > 0 ? `${r.line}.` : ''}</td>
                   <td style={{ border: '1px solid #111', padding: '4pt 5pt', width: '32%' }}>{r.name}</td>
                   <td style={{ border: '1px solid #111', padding: '4pt 5pt' }}>{r.title}</td>
                   <td style={{ border: '1px solid #111', padding: '4pt 5pt', width: '24%' }}>{r.supervisor}</td>
@@ -730,10 +734,11 @@ function PrintInner() {
             value={orderBasis}
             onChange={(e) => setOrderBasis(e.target.value)}
             rows={2}
-            style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '100%', marginTop: '8mm', padding: '0 2pt', resize: 'none' }}
+            style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '100%', marginTop: '8mm', padding: '0 2pt', resize: 'none', textIndent: '15mm' }}
           />
-          <div style={{ marginTop: '22mm', fontSize: '12pt' }}>
-            <p style={{ margin: 0 }}>И.о. ректора университета ______________ / А.В. Навроцкий</p>
+          <div style={{ marginTop: '22mm', fontSize: '12pt', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingRight: '15%' }}>
+            <span>И.о. ректора университета</span>
+            <span>А.В. Навроцкий</span>
           </div>
         </div>
       )}
