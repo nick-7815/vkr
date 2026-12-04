@@ -20,11 +20,27 @@
                                         номера строкъ студентовъ въ основномъ
                                         приказѣ, «изложить въ слѣдующей
                                         редакціи», основаніе — заявленія.
-   Титульный листъ и заданіе — официальные .doc бланки кафедры
-   (public/templates), въ системѣ не генерируются. Студент печатает
-   свой списокъ; руководитель — своих студентов (?student=… проверяется
-   по темам). Печатные документы — на современной орфографии (подачные
-   документы вуза). № и дата реального приказа системой не хранятся —
+   /print/title-vkr?cycle=…           — титульный листъ пояснительной записки
+                                        ВКР (бланкъ кафедры 2019: согласовано/
+                                        утверждаю, авторъ, обозначеніе, группа,
+                                        направленіе, консультанты, нормоконтролёр),
+   /print/title-dp?cycle=…            — то же для ДП/ДР («специальность» въмѣсто
+                                        «направленія», «руководитель работы
+                                        (проекта)»),
+   /print/assignment-vkr?cycle=…      — заданіе на ВКР (2 листа: утверждаю,
+                                        студентъ/группа/тема, утверждена
+                                        приказомъ, срокъ, исходные данные,
+                                        содержаніе; листъ 2 — графматеріалъ
+                                        1)…12), консультанты),
+   /print/assignment-dp?cycle=…       — то же для ДП/ДР («специальная часть»,
+                                        «утверждены приказомъ», «(проекта)»).
+   Титулы и задания предзаполняются изъ БД (ФИО, тема, руководитель); графы
+   безъ БД (кафедра, группа, направленіе, обозначеніе, исходные данные,
+   содержаніе, графматеріалъ) — подчёркнутыя поля, вписываются при печатѣ.
+   Оригинальные .doc бланки (public/templates) остаются запаснымъ путёмъ.
+   Студент печатает свой списокъ; руководитель — своих студентов (?student=…
+   проверяется по темам). Печатные документы — на современной орфографии
+   (подачные документы вуза). № и дата реального приказа системой не хранятся —
    на форме это подчёркнутые поля, канцелярія вноситъ ихъ передъ печатью. */
 
 import { createClient } from '@/lib/supabase/client'
@@ -48,15 +64,53 @@ type OrderChangeItem = { line: number | null; name: string; newTitle: string; su
 type OrderChangeDoc = { orderNo: string | null; orderDate: string | null; items: OrderChangeItem[] }
 type OrderRow = { line: number; name: string; title: string; supervisor: string }
 type OrderDoc = { rows: OrderRow[] }
+type StudDoc = { name: string; title: string; supervisor: string }
 
-type DocKind = 'bibliography' | 'gradesheet' | 'topic-change' | 'order-change' | 'order'
-const DOCS: DocKind[] = ['bibliography', 'gradesheet', 'topic-change', 'order-change', 'order']
+type DocKind =
+  | 'bibliography' | 'gradesheet' | 'topic-change' | 'order-change' | 'order'
+  | 'title-vkr' | 'title-dp' | 'assignment-vkr' | 'assignment-dp'
+const DOCS: DocKind[] = [
+  'bibliography', 'gradesheet', 'topic-change', 'order-change', 'order',
+  'title-vkr', 'title-dp', 'assignment-vkr', 'assignment-dp',
+]
 
 /* Канонический порядок строк приказа — алфавитный по ФИО студента (какъ въ №1750-ст).
    Номеръ строки = номеръ пункта въ будущемъ приказе-измененіи, поэтому порядокъ общий
    для обеихъ печатныхъ формъ. */
 function sortByName<T extends { name: string }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+}
+
+/* ── бланковые примитивы титульного листа и задания: подчёркнутое поле + мелкая подпись под ним ── */
+const ULINE: React.CSSProperties = {
+  border: 'none',
+  borderBottom: '1px solid #111',
+  background: 'transparent',
+  font: 'inherit',
+  color: 'inherit',
+  padding: '0 3pt',
+}
+const BLAB: React.CSSProperties = { margin: '1pt 0 0', fontSize: '7.5pt', color: '#555', lineHeight: 1.25 }
+
+function Uin(props: { value?: string; on?: (v: string) => void; w?: string; ph?: string }) {
+  return (
+    <input
+      value={props.value ?? ''}
+      onChange={(e) => props.on?.(e.target.value)}
+      placeholder={props.ph}
+      style={{ ...ULINE, width: props.w ?? '100%', display: 'inline-block' }}
+    />
+  )
+}
+function Uta(props: { value: string; on: (v: string) => void; rows: number }) {
+  return (
+    <textarea
+      value={props.value}
+      onChange={(e) => props.on(e.target.value)}
+      rows={props.rows}
+      style={{ ...ULINE, width: '100%', resize: 'none', lineHeight: 1.6 }}
+    />
+  )
 }
 
 const A4: React.CSSProperties = {
@@ -108,6 +162,23 @@ function PrintInner() {
   const [changeRefNo, setChangeRefNo] = useState('')
   const [changeRefDate, setChangeRefDate] = useState('')
 
+  /* ── титульный листъ и заданіе (?cycle=, опц. ?student=): ФИО/тема/руководитель изъ БД,
+     остальныя графы — подчёркнутыя поля при печатѣ (въ БД ихъ нѣтъ) ── */
+  const [studDoc, setStudDoc] = useState<StudDoc | null>(null)
+  const [tWorkKind, setTWorkKind] = useState(
+    doc === 'title-dp' ? 'дипломному проекту (работе)'
+      : doc === 'assignment-dp' ? 'дипломный проект (работу)'
+      : doc === 'assignment-vkr' ? 'выпускную квалификационную работу бакалавра'
+      : 'выпускной квалификационной работе бакалавра'
+  )
+  const [tMeta, setTMeta] = useState({
+    fac: '', dep: '', depCode: '', group: '', dir: '', desig: '',
+    orderDate: '', orderNo: '', deadline: '', specPart: '', source: '', content: '',
+    graph: Array<string>(12).fill(''),
+  })
+  const setM = (k: keyof typeof tMeta, v: string) => setTMeta((p) => ({ ...p, [k]: v }))
+  const setG = (i: number, v: string) => setTMeta((p) => ({ ...p, graph: p.graph.map((x, j) => (j === i ? v : x)) }))
+
   useEffect(() => {
     const load = async () => {
       const supabase = createClient()
@@ -117,9 +188,10 @@ function PrintInner() {
         return
       }
       const { data: { user } } = await supabase.auth.getUser()
-      const needCycle = doc === 'bibliography' || doc === 'gradesheet'
+      const personal = doc === 'bibliography' || doc === 'title-vkr' || doc === 'title-dp' || doc === 'assignment-vkr' || doc === 'assignment-dp'
+      const needCycle = personal || doc === 'gradesheet'
       const hasParam =
-        (doc === 'bibliography' || doc === 'gradesheet') ? !!cycleId
+        (personal || doc === 'gradesheet') ? !!cycleId
         : doc === 'topic-change' ? !!changeParam
         : doc === 'order-change' ? !!coParam
         : doc === 'order' ? !!orderParam
@@ -469,7 +541,7 @@ function PrintInner() {
       const [a, bib, me2] = await Promise.all([
         supabase
           .from('applications')
-          .select('final_title, topic:topics(title)')
+          .select('final_title, topic:topics(title, supervisor_id)')
           .eq('cycle_id', cycleId)
           .eq('student_id', studentId)
           .in('status', ['approved', 'published'])
@@ -484,9 +556,17 @@ function PrintInner() {
         supabase.from('profiles').select('full_name').eq('id', studentId).maybeSingle(),
       ])
 
-      const aRow = a.data as unknown as { final_title: string | null; topic: { title: string } | null } | null
+      const aRow = a.data as unknown as { final_title: string | null; topic: { title: string; supervisor_id: string | null } | null } | null
+      const docTitle = aRow?.final_title || aRow?.topic?.title || ''
       setAuthorName(me2.data?.full_name ?? '')
-      setTopicTitle(aRow?.final_title || aRow?.topic?.title || '')
+      setTopicTitle(docTitle)
+      /* ФИО руководителя — для титульного листа и задания */
+      let supName = ''
+      if (aRow?.topic?.supervisor_id) {
+        const { data: sup } = await supabase.from('profiles').select('full_name').eq('id', aRow.topic.supervisor_id).maybeSingle()
+        supName = sup?.full_name ?? ''
+      }
+      setStudDoc({ name: me2.data?.full_name ?? '', title: docTitle, supervisor: supName })
       const lines = ((bib.data as unknown as BibItem[]) ?? [])
         .sort((x, y) => x.position - y.position)
         .map((it) => buildGostLine(it))
@@ -495,6 +575,9 @@ function PrintInner() {
     }
     load()
   }, [cycleId, studentParam, doc])
+
+  /* ДП/ДР (специалисты) въмѣсто ВКР: «специальность», «руководитель работы (проекта)» и т.д. */
+  const isDp = doc === 'title-dp' || doc === 'assignment-dp'
 
   if (loading) {
     return (
@@ -554,6 +637,211 @@ function PrintInner() {
             <p style={{ margin: '10pt 0 0' }}>Дата: «____» ______________ 20____ г.</p>
           </div>
         </div>
+      )}
+
+      {/* ── Титульный листъ пояснительной записки (бланкъ кафедры 2019, poyasnitelnaya_zapiska_…) ── */}
+      {(doc === 'title-vkr' || doc === 'title-dp') && studDoc && (
+        <div style={{ ...A4, fontSize: '12.5pt', lineHeight: 1.45 }}>
+          <div style={{ textAlign: 'center', fontSize: '12pt', lineHeight: 1.35 }}>
+            <p style={{ margin: 0 }}>Минобрнауки России</p>
+            <p style={{ margin: '2pt 0 0' }}>Федеральное государственное бюджетное образовательное учреждение</p>
+            <p style={{ margin: 0 }}>высшего образования</p>
+            <p style={{ margin: '2pt 0 0', fontWeight: 700 }}>«Волгоградский государственный технический университет»</p>
+          </div>
+          <div style={{ marginTop: '10mm', fontSize: '12pt' }}>
+            <p style={{ margin: '0 0 4mm' }}>Факультет <Uin value={tMeta.fac} on={(v) => setM('fac', v)} /></p>
+            <p style={{ margin: 0 }}>Кафедра <Uin value={tMeta.dep} on={(v) => setM('dep', v)} /></p>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10mm', fontSize: '11pt' }}>
+            <div style={{ width: '46%' }}>
+              <p style={{ margin: 0, textIndent: '22mm' }}>Согласовано</p>
+              <p style={{ margin: '7mm 0 0' }}><Uin /></p>
+              <p style={BLAB}>(должность гл. специалиста предприятия)</p>
+              <div style={{ display: 'flex', gap: '8mm', marginTop: '7mm' }}>
+                <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись)</p></div>
+                <div style={{ flex: 1.4 }}><Uin /><p style={BLAB}>(инициалы, фамилия)</p></div>
+              </div>
+              <p style={{ margin: '7mm 0 0' }}>«______» ________________ 20___ г.</p>
+            </div>
+            <div style={{ width: '46%' }}>
+              <p style={{ margin: 0 }}>Утверждаю</p>
+              <p style={{ margin: '2mm 0 0' }}>Зав. кафедрой</p>
+              <div style={{ display: 'flex', gap: '8mm', marginTop: '9mm' }}>
+                <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись)</p></div>
+                <div style={{ flex: 1.4 }}><Uin /><p style={BLAB}>(инициалы, фамилия)</p></div>
+              </div>
+              <p style={{ margin: '7mm 0 0' }}>«______» ________________ 20___ г.</p>
+            </div>
+          </div>
+          <p style={{ margin: '14mm 0 0', textAlign: 'center', fontWeight: 700, fontSize: '14pt', letterSpacing: '1pt' }}>
+            ПОЯСНИТЕЛЬНАЯ ЗАПИСКА
+          </p>
+          <div style={{ marginTop: '5mm', fontSize: '12pt' }}>
+            <p style={{ margin: 0 }}>
+              к <Uin value={tWorkKind} on={setTWorkKind} w="60mm" /> на тему
+            </p>
+            <p style={{ ...BLAB, marginLeft: '5mm' }}>(наименование вида работы)</p>
+            <div style={{ marginTop: '4mm' }}>
+              <Uta value={studDoc.title} on={(v) => setStudDoc({ ...studDoc, title: v })} rows={2} />
+            </div>
+            <div style={{ marginTop: '6mm', display: 'flex', alignItems: 'flex-end', gap: '10mm' }}>
+              <span style={{ whiteSpace: 'nowrap' }}>Автор</span>
+              <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
+              <div style={{ flex: 1.6 }}>
+                <div style={{ borderBottom: '1px solid #111', paddingBottom: '1pt', fontWeight: 700 }}>{studDoc.name || ' '}</div>
+                <p style={BLAB}>(фамилия, имя, отчество)</p>
+              </div>
+            </div>
+            <p style={{ margin: '5mm 0 0' }}>
+              Обозначение <Uin value={tMeta.desig} on={(v) => setM('desig', v)} w="65mm" />
+              <span style={{ fontSize: '7.5pt', color: '#555' }}>(код документа)</span>
+            </p>
+            <p style={{ margin: '5mm 0 0' }}>
+              Группа <Uin value={tMeta.group} on={(v) => setM('group', v)} w="48mm" />
+              <span style={{ fontSize: '7.5pt', color: '#555' }}>(шифр группы)</span>
+            </p>
+            <div style={{ marginTop: '5mm' }}>
+              <p style={{ margin: 0 }}>{isDp ? 'Специальность' : 'Направление'} <Uin value={tMeta.dir} on={(v) => setM('dir', v)} /></p>
+              <p style={BLAB}>
+                {isDp ? '(код по ОКСО, наименование специальности и специализации)' : '(код и наименование направления, наименование программы (профиля))'}
+              </p>
+              <div style={{ marginTop: '3mm' }}><Uin /></div>
+              <div style={{ marginTop: '3mm' }}><Uin /></div>
+            </div>
+            <div style={{ marginTop: '6mm', display: 'flex', alignItems: 'flex-end', gap: '8mm' }}>
+              <span style={{ whiteSpace: 'nowrap' }}>{isDp ? 'Руководитель работы (проекта)' : 'Руководитель работы'}</span>
+              <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
+              <div style={{ flex: 1.3 }}>
+                <div style={{ borderBottom: '1px solid #111', paddingBottom: '1pt' }}>{studDoc.supervisor || ' '}</div>
+                <p style={BLAB}>(инициалы и фамилия)</p>
+              </div>
+            </div>
+            <div style={{ marginTop: '7mm' }}>
+              <p style={{ margin: 0 }}>Консультанты по разделам:</p>
+              {[0, 1, 2].map((i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'flex-end', gap: '5mm', marginTop: '6mm' }}>
+                  <div style={{ flex: 2 }}><Uin /><p style={BLAB}>(краткое наименование раздела)</p></div>
+                  <div style={{ flex: 1.2 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
+                  <div style={{ flex: 1.2 }}><Uin /><p style={BLAB}>(инициалы и фамилия)</p></div>
+                </div>
+              ))}
+            </div>
+            <div style={{ marginTop: '8mm', display: 'flex', alignItems: 'flex-end', gap: '8mm' }}>
+              <span style={{ whiteSpace: 'nowrap' }}>Нормоконтролер</span>
+              <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись, дата подписания)</p></div>
+              <div style={{ flex: 1.3 }}><Uin /><p style={BLAB}>(инициалы и фамилия)</p></div>
+            </div>
+            <p style={{ margin: '18mm 0 0', textAlign: 'center' }}>Волгоград 20___ г.</p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Заданіе на работу (бланкъ кафедры 2019, zadanie_na_…): листъ 1 — реквизиты и содержаніе, листъ 2 — графматеріалъ ── */}
+      {(doc === 'assignment-vkr' || doc === 'assignment-dp') && studDoc && (
+        <>
+          <div style={{ ...A4, fontSize: '12.5pt', lineHeight: 1.5 }}>
+            <div style={{ textAlign: 'center', fontSize: '12pt', lineHeight: 1.35 }}>
+              <p style={{ margin: 0 }}>Минобрнауки России</p>
+              <p style={{ margin: '2pt 0 0' }}>Федеральное государственное бюджетное образовательное учреждение</p>
+              <p style={{ margin: 0 }}>высшего образования</p>
+              <p style={{ margin: '2pt 0 0', fontWeight: 700 }}>«Волгоградский государственный технический университет»</p>
+            </div>
+            <p style={{ margin: '8mm 0 0', fontSize: '12pt' }}>Кафедра <Uin value={tMeta.dep} on={(v) => setM('dep', v)} /></p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6mm', fontSize: '11pt' }}>
+              <div style={{ width: '62mm' }}>
+                <p style={{ margin: 0 }}>Утверждаю</p>
+                <p style={{ margin: '2mm 0 0' }}>Зав. кафедрой</p>
+                <div style={{ display: 'flex', gap: '5mm', marginTop: '8mm' }}>
+                  <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись)</p></div>
+                  <div style={{ flex: 1.4 }}><Uin /><p style={BLAB}>(инициалы, фамилия)</p></div>
+                </div>
+                <p style={{ margin: '6mm 0 0' }}>«____»___________20___ г.</p>
+              </div>
+            </div>
+            {isDp ? (
+              <div style={{ marginTop: '8mm', textAlign: 'center' }}>
+                <p style={{ margin: 0, fontWeight: 700, fontSize: '14pt' }}>Задание</p>
+                <p style={{ margin: '3mm 0 0' }}>на <Uin value={tWorkKind} on={setTWorkKind} /></p>
+              </div>
+            ) : (
+              <p style={{ margin: '10mm 0 0' }}>
+                Задание на <Uin value={tWorkKind} on={setTWorkKind} />
+              </p>
+            )}
+            <div style={{ marginTop: '5mm', fontSize: '12pt' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8mm' }}>
+                <span style={{ whiteSpace: 'nowrap' }}>Студент</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ borderBottom: '1px solid #111', paddingBottom: '1pt', fontWeight: 700 }}>{studDoc.name || ' '}</div>
+                  <p style={BLAB}>(фамилия, имя, отчество)</p>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '18mm', marginTop: '5mm' }}>
+                <span>Код кафедры <Uin value={tMeta.depCode} on={(v) => setM('depCode', v)} w="32mm" /></span>
+                <span>Группа <Uin value={tMeta.group} on={(v) => setM('group', v)} w="32mm" /></span>
+              </div>
+              <div style={{ marginTop: '5mm' }}>
+                <p style={{ margin: 0 }}>Тема</p>
+                <div style={{ marginTop: '2mm' }}>
+                  <Uta value={studDoc.title} on={(v) => setStudDoc({ ...studDoc, title: v })} rows={isDp ? 2 : 3} />
+                </div>
+                {isDp && (
+                  <p style={{ margin: '4mm 0 0' }}>Специальная часть <Uin value={tMeta.specPart} on={(v) => setM('specPart', v)} /></p>
+                )}
+                <p style={{ margin: '6mm 0 0' }}>
+                  {isDp ? 'Утверждены' : 'Утверждена'} приказом по университету от{' '}
+                  <Uin value={tMeta.orderDate} on={(v) => setM('orderDate', v)} w="30mm" ph="24.12.2025" /> №{' '}
+                  <Uin value={tMeta.orderNo} on={(v) => setM('orderNo', v)} w="24mm" ph="1750-ст" />
+                </p>
+                <p style={{ margin: '5mm 0 0' }}>
+                  Срок представления готовой работы{isDp ? ' (проекта)' : ''}{' '}
+                  <Uin value={tMeta.deadline} on={(v) => setM('deadline', v)} w="42mm" />
+                </p>
+                <p style={{ ...BLAB, marginLeft: '5mm' }}>(дата, подпись студента)</p>
+              </div>
+              <div style={{ marginTop: '7mm' }}>
+                <p style={{ margin: 0, fontWeight: 700 }}>Исходные данные для выполнения работы{isDp ? ' (проекта)' : ''}</p>
+                <div style={{ marginTop: '3mm' }}><Uta value={tMeta.source} on={(v) => setM('source', v)} rows={4} /></div>
+              </div>
+              <div style={{ marginTop: '6mm' }}>
+                <p style={{ margin: 0, fontWeight: 700 }}>Содержание основной части пояснительной записки</p>
+                <div style={{ marginTop: '3mm' }}><Uta value={tMeta.content} on={(v) => setM('content', v)} rows={13} /></div>
+              </div>
+            </div>
+          </div>
+          <div style={{ ...A4, fontSize: '12pt', lineHeight: 1.45, marginTop: '10mm' }}>
+            <p style={{ margin: 0, textAlign: 'center', fontWeight: 700, fontSize: '13pt' }}>
+              Перечень графического материала
+            </p>
+            {tMeta.graph.map((g, i) => (
+              <div key={i} style={{ marginTop: '5mm' }}>
+                <div style={{ display: 'flex', gap: '4mm', alignItems: 'flex-end' }}>
+                  <span style={{ whiteSpace: 'nowrap' }}>{i + 1})</span>
+                  <Uin value={g} on={(v) => setG(i, v)} />
+                </div>
+                <div style={{ marginTop: '2mm', marginLeft: '9mm' }}><Uin /></div>
+              </div>
+            ))}
+            <div style={{ marginTop: '9mm', display: 'flex', alignItems: 'flex-end', gap: '8mm', fontSize: '12.5pt' }}>
+              <span style={{ whiteSpace: 'nowrap' }}>{isDp ? 'Руководитель работы (проекта)' : 'Руководитель работы'}</span>
+              <div style={{ flex: 1 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
+              <div style={{ flex: 1.3 }}>
+                <div style={{ borderBottom: '1px solid #111', paddingBottom: '1pt' }}>{studDoc.supervisor || ' '}</div>
+                <p style={BLAB}>(инициалы и фамилия)</p>
+              </div>
+            </div>
+            <div style={{ marginTop: '7mm', fontSize: '12.5pt' }}>
+              <p style={{ margin: 0 }}>Консультанты по разделам:</p>
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'flex-end', gap: '5mm', marginTop: '6mm' }}>
+                  <div style={{ flex: 2 }}><Uin /><p style={BLAB}>(краткое наименование раздела)</p></div>
+                  <div style={{ flex: 1.2 }}><Uin /><p style={BLAB}>(подпись и дата подписания)</p></div>
+                  <div style={{ flex: 1.2 }}><Uin /><p style={BLAB}>(инициалы и фамилия)</p></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
       )}
 
       {doc === 'topic-change' && changeDoc && (
@@ -688,14 +976,16 @@ function PrintInner() {
               />
             </p>
           </div>
-          <p style={{ margin: '10mm 0 0', fontSize: '13pt', maxWidth: '125mm' }}>
-            [Об утверждении тем ВКР бакалавров и закреплении руководителей]
+          <p style={{ margin: '10mm 0 0', fontSize: '13pt' }}>
+            [Об утверждении тем ВКР бакалавров
+            <br />
+            и закреплении руководителей]
           </p>
           <p style={{ margin: '10mm 0 0', fontSize: '13pt', textIndent: '15mm' }}>ПРИКАЗЫВАЮ:</p>
           <textarea
             value={orderPreamble}
             onChange={(e) => setOrderPreamble(e.target.value)}
-            rows={3}
+            rows={4}
             style={{ border: 'none', borderBottom: '1px dotted #666', background: 'transparent', font: 'inherit', color: 'inherit', width: '100%', marginTop: '4mm', padding: '0 2pt', resize: 'none', textIndent: '15mm' }}
           />
           <p style={{ margin: '8mm 0 0', fontSize: '13pt', textIndent: '15mm', textAlign: 'justify' }}>

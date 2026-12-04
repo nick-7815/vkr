@@ -14,7 +14,7 @@ import NoticeToast from '@/components/notice-toast'
 import { useState, useEffect, useRef } from 'react'
 import {
   Loader2, Upload, FileText, ChevronDown, BookUser,
-  ScrollText, CheckCircle, X, Download,
+  ScrollText, CheckCircle, X, Download, Printer,
 } from 'lucide-react'
 import { setDocsSubmitted as markDocsSubmitted, submitPdf } from './actions'
 
@@ -316,46 +316,85 @@ export default function StudentDocumentsPage() {
                 <>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <a
-                      href="/templates/titul_vrb.doc"
-                      download="Титульный лист ВКР бакалавра (бланк ВолгГТУ).doc"
-                      title="Официальный бланк кафедры: скачайте, заполните в Word, распечатайте и подпишите"
+                      href={cycle ? `/print/title-vkr?cycle=${cycle.id}` : '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Печатная форма: ФИО, тема и руководитель подставляются изъ трекера — остальное вписывается на форме; печать / сохранить какъ PDF"
                       className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] transition-all duration-200 hover:bg-[#7A2715]"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      титульный листъ ВКР (.doc)
+                      <Printer className="w-3.5 h-3.5" />
+                      титульный листъ ВКР ↗
+                    </a>
+                    <a
+                      href={cycle ? `/print/assignment-vkr?cycle=${cycle.id}` : '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Печатная форма задания (2 листа): тема/студентъ изъ трекера, исходные данные и графматеріалъ вписываются на форме"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] transition-all duration-200 hover:bg-[#7A2715]"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      заданіе ВКР ↗
+                    </a>
+                    <a
+                      href={cycle ? `/print/title-dp?cycle=${cycle.id}` : '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Для дипломного проекта/работы (специалисты): «специальность» въмѣсто «направленія»"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      титульный листъ ДП/ДР ↗
+                    </a>
+                    <a
+                      href={cycle ? `/print/assignment-dp?cycle=${cycle.id}` : '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Для дипломного проекта/работы (специалисты): со «специальной частью» и «(проекта)»"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      заданіе ДП/ДР ↗
+                    </a>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                    <a
+                      href="/templates/titul_vrb.doc"
+                      download="Титульный лист ВКР бакалавра (бланк ВолгГТУ).doc"
+                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-[#8C2F1B]"
+                    >
+                      <Download className="w-3 h-3" />
+                      бланкъ титула ВКР (.doc)
                     </a>
                     <a
                       href="/templates/zadanie_vrb.doc"
                       download="Задание на ВКР бакалавра (бланк ВолгГТУ).doc"
-                      title="Официальный бланк задания (двусторонний) — заполняется в Word"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#6E2415] bg-[#8C2F1B] text-[#F3EDDF] transition-all duration-200 hover:bg-[#7A2715]"
+                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-[#8C2F1B]"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      заданіе ВКР (.doc)
+                      <Download className="w-3 h-3" />
+                      бланкъ заданія ВКР (.doc)
                     </a>
                     <a
                       href="/templates/titul_dp_dr.doc"
                       download="Титульный лист ДП-ДР (бланк ВолгГТУ).doc"
-                      title="Для дипломного проекта/работы (специалисты)"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
+                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-[#8C2F1B]"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      титульный листъ ДП/ДР (.doc)
+                      <Download className="w-3 h-3" />
+                      бланкъ титула ДП/ДР (.doc)
                     </a>
                     <a
                       href="/templates/zadanie_dp_dr.doc"
                       download="Задание ДП-ДР (бланк ВолгГТУ).doc"
-                      title="Для дипломного проекта/работы (специалисты)"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground hover:border-[#8C2F1B] hover:text-[#8C2F1B] transition-all duration-200"
+                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-[#8C2F1B]"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      заданіе ДП/ДР (.doc)
+                      <Download className="w-3 h-3" />
+                      бланкъ заданія ДП/ДР (.doc)
                     </a>
                   </div>
                   <p className="font-quote italic text-xs text-muted-foreground mt-2.5">
-                    официальный путь: скачайте бланки кафедры, заполните въ Word, распечатайте и подпишите у
-                    руководителя — готовые листы идутъ въ бумажный пакетъ, а PDF-версія въходитъ въ составъ диплома
-                    при выгрузкѣ.
+                    печатные формы: ФИО, тема и руководитель подставляются изъ трекера, остальныя графы вписываются прямо
+                    на формѣ (кнопка «печать / сохранить какъ PDF»); подписи ставятся отъ руки у руководителя и зав.
+                    кафедрой — готовые листы идутъ въ бумажный пакетъ, а PDF-версія въходитъ въ составъ диплома при
+                    выгрузкѣ. Официальные бланки .doc остались запаснымъ путёмъ.
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {docsSubmitted ? (
