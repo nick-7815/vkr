@@ -2,8 +2,8 @@ export type Topic = { title: string; goal: string; result: string; rationale: st
 export const PROMPT_VERSION = 'local-topics-v4'
 
 export function validateInput(value: unknown): string {
-  if (typeof value !== 'string' || value.trim().length < 10 || value.trim().length > 600) {
-    throw new Error('Опишите направление: от 10 до 600 символов.')
+  if (typeof value !== 'string' || value.trim().length > 600) {
+    throw new Error('Опишите направление: до 600 символов.')
   }
   return value.trim()
 }
