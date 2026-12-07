@@ -34,7 +34,13 @@ export default async function AiHistoryPage({ searchParams }: { searchParams?: P
         </label>
       </BrassCard>
 
-      {teacherId && <ArchiveEditor key={teacherId} teacherId={teacherId} initialData={initialData} />}
+      {teacherId && (
+        <ArchiveEditor
+          key={`${teacherId}|${initialData ? initialData.settings.specialty + '|' + initialData.rows.length : 'none'}`}
+          teacherId={teacherId}
+          initialData={initialData}
+        />
+      )}
 
       <div className="flex flex-wrap gap-3 animate-fade-up">
         <Link href="/supervisor/ai-topics"

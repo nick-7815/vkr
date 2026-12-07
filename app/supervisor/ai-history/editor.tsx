@@ -1,6 +1,6 @@
 'use client'
 import Papa from 'papaparse'
-import { useEffect, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileDown, Plus, Trash2 } from 'lucide-react'
 import NoticeToast, { type Notice } from '@/components/notice-toast'
@@ -55,7 +55,7 @@ export function TeacherPicker({ teachers, value }: { teachers: { id: string; ful
 }
 
 export function ArchiveEditor({ teacherId, initialData }: { teacherId: string; initialData: Loaded | null }) {
-  const [data, setData] = useState<Loaded | null>(initialData)
+  const data = initialData
   const [specialty, setSpecialty] = useState(initialData?.settings.specialty ?? '')
   const [profile, setProfile] = useState(initialData?.settings.profile ?? '')
   const [enabled, setEnabled] = useState(initialData?.settings.enabled ?? true)
@@ -64,15 +64,6 @@ export function ArchiveEditor({ teacherId, initialData }: { teacherId: string; i
   const [notice, setNotice] = useState<Notice>(null)
   const router = useRouter()
   const say = (ok: boolean, text: string) => setNotice({ type: ok ? 'ok' : 'err', text })
-
-  useEffect(() => {
-    if (initialData) {
-      setData(initialData)
-      setSpecialty(initialData.settings.specialty)
-      setProfile(initialData.settings.profile)
-      setEnabled(initialData.settings.enabled)
-    }
-  }, [initialData])
 
   const perform = (action: () => Promise<{ ok: boolean; error?: string; added?: number; skipped?: number }>) => {
     startTransition(async () => {
@@ -159,6 +150,28 @@ export function ArchiveEditor({ teacherId, initialData }: { teacherId: string; i
               </div>
             </fieldset>
           </form>
+        </BrassCard>
+
+        <BrassCard>
+          <p className="font-display text-[11px] uppercase tracking-[0.2em] text-[#8C2F1B]">Импортъ CSV</p>
+          <p className="font-quote italic text-sm text-muted-foreground mt-2">
+            UTF-8, до 100 строкъ и 1 МБ. Колонки: <code>title,specialty,profile,year,status,description</code>.
+            Обязательна title. Статусъ: proposed, approved или defended; безъ статуса — proposed.
+            Файлъ относится только къ выбранному преподавателю.
+          </p>
+          <label className={`${BRASS_BTN} mt-4 cursor-pointer`}>
+            <FileDown className="w-3.5 h-3.5" />
+            выбрать файлъ CSV
+            <input type="file" accept=".csv,text/csv" className="hidden" disabled={pending} onChange={async e => {
+              const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
+              if (file.size > 1_000_000) { say(false, 'Файлъ слишкомъ большой: до 1 МБ.'); return }
+              try {
+                const parsed = Papa.parse<Record<string, string>>(await file.text(), { header: true, skipEmptyLines: 'greedy', transformHeader: h => h.replace(/^\uFEFF/, '').trim().toLowerCase() })
+                if (parsed.errors.length || !parsed.meta.fields?.includes('title')) { say(false, 'Не удалось разобрать CSV. Проверьте заголовокъ title и разделитель.'); return }
+                perform(() => importArchive(teacherId, parsed.data))
+              } catch { say(false, 'Не удалось прочитать файлъ.') }
+            }} />
+          </label>
         </BrassCard>
 
         <BrassCard>
