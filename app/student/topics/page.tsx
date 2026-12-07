@@ -9,6 +9,7 @@ import { submitOwnApplication, withdrawOwnApplication, submitTopicChange, cancel
 type Topic = {
   id: string
   title: string
+  description: string | null
   supervisor: { full_name: string } | null
 }
 
@@ -120,7 +121,7 @@ export default function StudentTopicsPage() {
 
     const { data: t } = await supabase
       .from('topics')
-      .select('id, title, supervisor:profiles(full_name)')
+      .select('id, title, description, supervisor:profiles(full_name)')
       .eq('status', 'catalog')
       .order('title', { ascending: true })
         setTopics((t as unknown as Topic[]) || [])
@@ -220,7 +221,8 @@ export default function StudentTopicsPage() {
     if (!q) return topics
     return topics.filter((t) =>
       t.title?.toLowerCase().includes(q) ||
-      t.supervisor?.full_name?.toLowerCase().includes(q)
+      t.supervisor?.full_name?.toLowerCase().includes(q) ||
+      t.description?.toLowerCase().includes(q)
     )
   }, [topics, search])
 
@@ -504,7 +506,7 @@ export default function StudentTopicsPage() {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Поискъ: тема или наставникъ..."
+                  placeholder="Поискъ: тема, наставникъ или цѣль..."
                   className="w-full h-9 bg-[#FAF5E8] border border-input pl-9 pr-3 text-sm outline-none transition-all duration-200 focus:border-[#8C2F1B] focus:ring-3 focus:ring-[#8C2F1B]/10 placeholder:text-muted-foreground/50"
                 />
               </div>
@@ -525,6 +527,14 @@ export default function StudentTopicsPage() {
                     <p className="text-sm text-muted-foreground font-quote italic mt-1.5">
                       Наставникъ: {t.supervisor?.full_name || '—'}
                     </p>
+                    {t.description && (
+                      <p
+                        className="text-[13px] leading-relaxed text-muted-foreground/80 font-quote mt-1.5"
+                        style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                      >
+                        {t.description}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {myApp?.topic_id === t.id && (
