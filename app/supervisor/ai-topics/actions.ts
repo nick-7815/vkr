@@ -18,7 +18,7 @@ function failure(error: unknown) {
   const name = error instanceof Error ? error.name : ''
   const message = error instanceof Error ? error.message : ''
   if (/timeout|abort/i.test(name)) return 'Модель не ответила за 3 минуты. Повторите с более короткими пожеланиями.'
-  if (/fetch failed|ECONNREFUSED/i.test(message)) return 'Нет подключения к Ollama. Запустите Ollama рядом с приложением.'
+  if (/fetch failed|ECONNREFUSED/i.test(message)) return 'Нет подключения к модели. Проверьте адрес AI (LOCAL_AI_BASE_URL или GIGACHAT_BASE_URL) и соединение.'
   // Только контролируемые ошибки; SQL, адреса и тексты провайдера не возвращаются.
   if (/^(Войдите|Доступ|Проверьте|Не удалось прочитать|Нет доступа|История|Каталог|Модель|Ответ|Локальная|Выберите|Сохранение|Заполните|Активный|Тема|Преподаватель)/.test(message)) return message
   return 'Не удалось выполнить действие. Проверьте соединение с базой и моделью.'
