@@ -155,8 +155,9 @@ export function ArchiveEditor({ teacherId, initialData }: { teacherId: string; i
         <BrassCard>
           <p className="font-display text-[11px] uppercase tracking-[0.2em] text-[#8C2F1B]">Импортъ CSV</p>
           <p className="font-quote italic text-sm text-muted-foreground mt-2">
-            UTF-8, до 100 строкъ и 1 МБ. Колонки: <code>title,specialty,profile,year,status,description</code>.
-            Обязательна title. Статусъ: proposed, approved или defended; безъ статуса — proposed.
+            UTF-8, до 100 строкъ и 1 МБ. Колонки: <code>title,specialty,profile,year,status,description</code>
+            (разделитель — запятая или точка с запятой, какъ сохраняетъ Excel). Обязательна title.
+            Статусъ: proposed, approved или defended; безъ статуса — proposed.
             Файлъ относится только къ выбранному преподавателю.
           </p>
           <label className={`${BRASS_BTN} mt-4 cursor-pointer`}>
@@ -166,9 +167,14 @@ export function ArchiveEditor({ teacherId, initialData }: { teacherId: string; i
               const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
               if (file.size > 1_000_000) { say(false, 'Файлъ слишкомъ большой: до 1 МБ.'); return }
               try {
-                const parsed = Papa.parse<Record<string, string>>(await file.text(), { header: true, skipEmptyLines: 'greedy', transformHeader: h => h.replace(/^\uFEFF/, '').trim().toLowerCase() })
-                if (parsed.errors.length || !parsed.meta.fields?.includes('title')) { say(false, 'Не удалось разобрать CSV. Проверьте заголовокъ title и разделитель.'); return }
-                perform(() => importArchive(teacherId, parsed.data))
+                const raw = (await file.text()).replace(/^\uFEFF/, '')
+                const tryParse = (delim: string) => Papa.parse<Record<string, string>>(raw, { header: true, skipEmptyLines: 'greedy', delimiter: delim, transformHeader: h => h.trim().toLowerCase() })
+                let parsed = tryParse(',')
+                if (!parsed.meta.fields?.includes('title')) parsed = tryParse(';')
+                if (!parsed.meta.fields?.includes('title')) parsed = tryParse('\t')
+                const rows = (parsed.data ?? []).filter(r => r.title !== undefined)
+                if (!rows.length || !parsed.meta.fields?.includes('title')) { say(false, 'Не удалось разобрать CSV. Проверьте заголовокъ title и разделитель (запятая или точка съ запятой).'); return }
+                perform(() => importArchive(teacherId, rows))
               } catch { say(false, 'Не удалось прочитать файлъ.') }
             }} />
           </label>
