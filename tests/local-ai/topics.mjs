@@ -12,8 +12,11 @@ mod._compile(source, filename)
 const { validateInput, parseTopics, generateTopics } = mod.exports
 const topics = [1, 2, 3].map(i => ({ title: `Тема ${i}`, goal: 'Цель', result: 'Прототип', rationale: 'Соответствует специальности' }))
 const success = (content = JSON.stringify({ topics })) => new Response(JSON.stringify({ done: true, done_reason: 'stop', message: { content } }), { status: 200 })
-test('reject empty, oversized and non-string inputs', () => {
-  for (const value of ['', ' ', 'x'.repeat(601), null, {}]) assert.throws(() => validateInput(value))
+test('reject oversized and non-string inputs; empty and whitespace are allowed', () => {
+  for (const value of ['', ' ', 'x'.repeat(601), null, {}]) {
+    if (value === '' || value === ' ') assert.equal(validateInput(value), value.trim())
+    else assert.throws(() => validateInput(value))
+  }
 })
 test('require exactly three complete distinct topics', () => {
   assert.deepEqual(parseTopics({ topics }), topics)

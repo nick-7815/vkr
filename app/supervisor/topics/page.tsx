@@ -1084,7 +1084,7 @@ export default function SupervisorTopicsPage() {
                         {signBusyId === cr.id ? 'Ставится...' : 'Визирую'}
                       </button>
                     )}
-                    {myRole === 'supervisor' && (cr.status === 'pending' || cr.status === 'supervisor_ok') && (
+                    {myRole === 'supervisor' && cr.status === 'pending' && (
                       <button
                         onClick={() => { setRejecting(cr); setRejectNote('') }}
                         title="Отклонить заявление"

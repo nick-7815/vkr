@@ -57,9 +57,17 @@
 
 ## Настройки сервера
 
-Необязательные .env.local (по умолчанию уже такие):
-LOCAL_AI_BASE_URL=http://127.0.0.1:11434
-LOCAL_AI_MODEL=ministral-3:3b
+Необязательные .env.local:
+LOCAL_AI_BASE_URL=http://127.0.0.1:11434   # адрес модели (по умолчанию)
+LOCAL_AI_MODEL=ministral-3:3b               # имя модели (по умолчанию)
+
+Выбор транспорта — по адресу либо явным AI_PROVIDER (ollama | openai | gigachat):
+- http://localhost:11434 (или 127.0.0.1:11434) без ключа → прежний путь Ollama (/api/chat);
+- любой https-адрес → OpenAI-совместимый /chat/completions с Bearer: AI_API_KEY (OpenRouter free-модели, self-hosted и т.п.); для openai-провайдера добавляется response_format json_object;
+- GigaChat (Сбер): тот же OpenAI-совместимый транспорт, токен из GIGACHAT_CLIENT_ID/SECRET (первый раз в консоли разработчика, далее helper перевыпускает сам каждые ~25–30 минут; GIGACHAT_TOKEN_URL и GIGACHAT_RQUUID — при нестандартном адресе).
+
+AI_PROVIDER=openai требует AI_MODEL и AI_API_KEY (например, free-модель OpenRouter).
+AI_PROVIDER=gigachat требует GIGACHAT_CLIENT_ID и GIGACHAT_CLIENT_SECRET; AI_MODEL по умолчанию GigaChat-Lite.
 
 MISTRAL_API_KEY не нужен. Supabase остаётся существующим.
 Промпт local-topics-v4: lib/local-ai/topics.ts. Контекст 2048, выход до 1000
