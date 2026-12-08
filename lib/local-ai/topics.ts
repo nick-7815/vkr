@@ -64,7 +64,10 @@ async function postWithSberCa(url: string, init: RequestInit, doFetch: typeof fe
   try {
     return await doFetch(url, init)
   } catch (e) {
-    if ((process.env.GIGACHAT_INSECURE_TLS || '').trim() !== '1') {
+    // Инсекьюр-ретри законен только для шлюзов Сбера: посторонний хост не должен терять проверку цепочки.
+    let sberHost = false
+    try { const h = new URL(url).hostname; sberHost = h === 'ngw.devices.sberbank.ru' || h.endsWith('.sberbank.ru') } catch { sberHost = false }
+    if ((process.env.GIGACHAT_INSECURE_TLS || '').trim() !== '1' || !sberHost) {
       if (isTlsError(e)) {
         throw new Error('GigaChat: отклонён самоподписанный сертификат dev-шлюза Сбера (или не найден локальный issuer). Локально: задайте GIGACHAT_INSECURE_TLS=1 в .env.local (только этот хост, dev) или добавьте CA через NODE_EXTRA_CA_CERTS.')
       }

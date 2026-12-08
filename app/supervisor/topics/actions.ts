@@ -217,12 +217,12 @@ export async function importTopicsFromCsv(
         continue
       }
 
-      // дубль названия в рамках цикла
+      // дубль названия в рамках цикла (% и _ в названии не должны работать как шаблоны)
       const { data: dup } = await supabase
         .from('topics')
         .select('id')
         .eq('cycle_id', cycleId)
-        .ilike('title', row.title.trim())
+        .ilike('title', row.title.trim().replace(/([%_\\])/g, '\\$1'))
         .limit(1)
       if (dup && dup.length > 0) {
         errors.push(`«${row.title.trim()}»: такая тема уже есть в каталоге`)

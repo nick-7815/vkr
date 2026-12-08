@@ -54,6 +54,7 @@ export default async function JournalShell({
           { href: '/admin/users', label: 'Пользователи' },
           { href: '/supervisor/topics', label: 'Темы ВКР' },
           { href: '/supervisor/ai-topics', label: 'ИИ-темы' },
+          { href: '/supervisor/ai-history', label: 'Архивъ темъ' },
           { href: '/deputy/cycles', label: 'Даты' },
           { href: '/deputy/screenings', label: 'Просмотры' },
           { href: '/secretary/changes', label: 'Измененія' },
@@ -64,6 +65,7 @@ export default async function JournalShell({
       ? [
           { href: '/supervisor/topics', label: 'Мои темы' },
           { href: '/supervisor/ai-topics', label: 'ИИ-темы' },
+          { href: '/supervisor/ai-history', label: 'Архивъ темъ' },
           { href: '/supervisor/bibliography', label: 'Литература' },
           { href: '/supervisor/screenings', label: 'Просмотры' },
           { href: '/supervisor/codereview', label: 'Ревью кода' },

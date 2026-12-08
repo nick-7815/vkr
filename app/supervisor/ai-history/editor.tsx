@@ -167,7 +167,11 @@ export function ArchiveEditor({ teacherId, initialData }: { teacherId: string; i
               const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
               if (file.size > 1_000_000) { say(false, 'Файлъ слишкомъ большой: до 1 МБ.'); return }
               try {
-                const raw = (await file.text()).replace(/^\uFEFF/, '')
+                const buf = await file.arrayBuffer()
+                let raw: string
+                try { raw = new TextDecoder('utf-8', { fatal: true }).decode(buf) }
+                catch { raw = new TextDecoder('windows-1251').decode(buf) }
+                raw = raw.replace(/^\uFEFF/, '')
                 const tryParse = (delim: string) => Papa.parse<Record<string, string>>(raw, { header: true, skipEmptyLines: 'greedy', delimiter: delim, transformHeader: h => h.trim().toLowerCase() })
                 let parsed = tryParse(',')
                 if (!parsed.meta.fields?.includes('title')) parsed = tryParse(';')

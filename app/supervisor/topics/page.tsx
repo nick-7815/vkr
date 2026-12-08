@@ -507,19 +507,20 @@ export default function SupervisorTopicsPage() {
 
     const handleCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    if (e.target) e.target.value = ''
     if (!file || !cycle) return
 
     setNotice(null)
+    if (file.size > 1_000_000) { setNotice({ type: 'err', text: 'Файлъ слишкомъ большой: до 1 МБ.' }); return }
     setImporting(true)
     Papa.parse(file, {
       header: true,
-      skipEmptyLines: true,
+      skipEmptyLines: 'greedy',
+      transformHeader: (h) => h.trim().toLowerCase(),
       complete: async (results) => {
-        const csvData = results.data as Array<{
-          title: string
-          description?: string
-          source?: string
-        }>
+        const csvData = (results.data as Array<{ title?: string; description?: string; source?: string }>)
+          .map((r) => ({ title: r.title ?? '', description: r.description, source: r.source }))
+          .slice(0, 300)
 
         const result = await importTopicsFromCsv(cycle.id, myId || '', csvData)
         setImportResults(result)
