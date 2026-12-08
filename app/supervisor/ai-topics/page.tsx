@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState, useTransition } from 'react'
 import { Archive, History, Plus, Sparkles } from 'lucide-react'
 import NoticeToast, { type Notice } from '@/components/notice-toast'
+import { LoadingFrame } from '@/components/journal/loading-frame'
 import { loadAiOptions, suggestTopics, saveSuggestedTopic, previewTeacherHistory } from './actions'
 import type { Topic } from '@/lib/local-ai/topics'
 
@@ -140,6 +141,8 @@ export default function AiTopicsPage() {
     return () => { cancelled = true }
   }, [])
 
+  if (!options && !loadError) return <LoadingFrame>Загружаемъ преподавателей и циклы…</LoadingFrame>
+
   return (
     <div className="space-y-8">
       <NoticeToast notice={notice} onClose={() => setNotice(null)} />
@@ -165,10 +168,6 @@ export default function AiTopicsPage() {
           <p className="font-quote italic text-sm text-[#8C2F1B]">{loadError}</p>
         </BrassCard>
       )}
-      {!options && !loadError && (
-        <p className="font-quote italic text-sm text-muted-foreground">Загружаемъ преподавателей и циклы…</p>
-      )}
-
       {options && (
         <BrassCard className="animate-fade-up">
           <form className="space-y-5" onSubmit={e => {

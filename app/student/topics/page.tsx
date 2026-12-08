@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/client'
 import NoticeToast from '@/components/notice-toast'
+import { LoadingFrame } from '@/components/journal/loading-frame'
 import { useState, useEffect, useMemo } from 'react'
 import { Loader2, Search, CheckCircle2, AlertCircle, ScrollText, FileText, X } from 'lucide-react'
 import { submitOwnApplication, withdrawOwnApplication, submitTopicChange, cancelTopicChange } from './actions'
@@ -227,15 +228,7 @@ export default function StudentTopicsPage() {
   }, [topics, search])
 
   if (loading) {
-    return (
-      <div
-        className="flex flex-col items-center justify-center gap-4 animate-fade-in"
-        style={{ minHeight: 'calc(100vh - 6rem)' }}
-      >
-        <Loader2 className="w-6 h-6 animate-spin text-[#8C2F1B]" />
-        <p className="font-quote italic text-muted-foreground">Открываем каталогъ...</p>
-      </div>
-    )
+    return <LoadingFrame>Открываемъ каталогъ...</LoadingFrame>
   }
 
   return (
