@@ -215,7 +215,7 @@ export default function StudentCodeReviewPage() {
   useEffect(() => {
     loadAll()
     loadReviewLimits().then(setLimits).catch(() => setLimits({
-      maxRuns: 6, cooldownMs: 5 * 60 * 1000,
+      maxRuns: 3, cooldownMs: 5 * 60 * 1000,
       models: [
         { id: 'GigaChat-3-Ultra', disabledUntil: null },
         { id: 'GigaChat-2-Max', disabledUntil: null },

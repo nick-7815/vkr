@@ -296,13 +296,21 @@ export default function StudentMyWorkPage() {
                     только .zip до 50 МБ · руководитель посмотритъ и впишетъ замечанія
                   </p>
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="inline-flex items-center gap-1.5 h-8 px-3 cursor-pointer select-none font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground transition-all duration-200 hover:border-[#8C2F1B] hover:text-[#8C2F1B]">
+                    <label
+                      title={busy !== '' ? 'Дождитесь завершенія загрузки' : undefined}
+                      className={`inline-flex items-center gap-1.5 h-8 px-3 select-none font-display text-[10px] uppercase tracking-[0.18em] border border-[#B08D46]/60 bg-card text-foreground transition-all duration-200 ${
+                        busy !== ''
+                          ? 'opacity-40 cursor-not-allowed pointer-events-none'
+                          : 'cursor-pointer hover:border-[#8C2F1B] hover:text-[#8C2F1B]'
+                      }`}
+                    >
                       <FileArchive className="w-3.5 h-3.5" />
                       выбрать файлъ
                       <input
                         type="file"
                         accept=".zip"
                         ref={fileRef}
+                        disabled={busy !== ''}
                         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                         title="Архивъ съ кодомъ (.zip)"
                         className="sr-only"
@@ -329,9 +337,11 @@ export default function StudentMyWorkPage() {
                   <textarea
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
+                    disabled={busy !== ''}
                     placeholder={subs.length === 0 ? 'Комментарій къ работе (необязательно)' : 'Что исправилъ по замечаніямъ…'}
+                    title={busy !== '' ? 'Дождитесь завершенія загрузки' : undefined}
                     rows={2}
-                    className="w-full text-sm border border-[#B08D46]/60 bg-card px-3 py-2 resize-none"
+                    className="w-full text-sm border border-[#B08D46]/60 bg-card px-3 py-2 resize-none disabled:opacity-40 disabled:cursor-not-allowed"
                   />
                   <button
                     onClick={upload}

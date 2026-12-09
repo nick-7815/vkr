@@ -19,8 +19,10 @@ import {
 
 type ActionResult = { ok: boolean; message?: string }
 
-/* Квота ИИ-проверокъ за циклъ — переопределяется въ .env.local: GIGA_REVIEW_MAX_RUNS */
-const MAX_RUNS = Number(process.env.GIGA_REVIEW_MAX_RUNS || 6)
+/* Квота ИИ-проверокъ за циклъ — переопределяется въ .env.local: GIGA_REVIEW_MAX_RUNS.
+   Стандартно 3: отчёты по версии сохраняются, повторный прогонъ той же версии
+   считается отдельной попыткой (SQL-сбросъ въ README-PATCH). */
+const MAX_RUNS = Number(process.env.GIGA_REVIEW_MAX_RUNS || 3)
 const COOLDOWN_MS = 5 * 60 * 1000 // пауза между прогонами, чтобы не жечь токены
 
 /* Модели, доступные для выбора въ модалкѣ запуска — официальные идентификаторы
