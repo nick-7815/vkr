@@ -121,6 +121,18 @@ const AI_STATUS: Record<string, { label: string; cls: string }> = {
   failed: { label: 'ошибка ИИ', cls: 'border-[#8C2F1B]/50 text-[#8C2F1B] bg-[#8C2F1B]/10' },
 }
 
+/* ── Выборъ модели въ модалкѣ запуска (идентификаторы изъ доковъ GigaChat) ── */
+const MODEL_LABELS: Record<string, string> = {
+  'GigaChat-2-Pro': 'Pro',
+  'GigaChat-2-Max': 'Max',
+  'GigaChat-3-Ultra': 'Ultra',
+}
+const MODEL_HINTS: Record<string, string> = {
+  'GigaChat-2-Pro': 'GigaChat-2-Pro — быстрее и дешевле, для лёгкихъ проверокъ',
+  'GigaChat-2-Max': 'GigaChat-2-Max — качественнее, рекомендуемая для ревью кода',
+  'GigaChat-3-Ultra': 'GigaChat-3-Ultra — самая мощная и самая дорогая по токенамъ',
+}
+
 export default function StudentCodeReviewPage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
@@ -131,10 +143,11 @@ export default function StudentCodeReviewPage() {
   const [win, setWin] = useState<Win | null>(null)
   const [app, setApp] = useState<MyApp | null>(null)
   const [subs, setSubs] = useState<Sub[]>([])
-  const [limits, setLimits] = useState<{ maxRuns: number; cooldownMs: number } | null>(null)
+  const [limits, setLimits] = useState<{ maxRuns: number; cooldownMs: number; models: string[]; defaultModel: string } | null>(null)
 
   const [openId, setOpenId] = useState<string | null>(null)
   const [runTarget, setRunTarget] = useState<Sub | null>(null)
+  const [runModel, setRunModel] = useState('')
 
   const loadAll = useCallback(async () => {
     const supabase = createClient()
@@ -201,7 +214,10 @@ export default function StudentCodeReviewPage() {
 
   useEffect(() => {
     loadAll()
-    loadReviewLimits().then(setLimits).catch(() => setLimits({ maxRuns: 6, cooldownMs: 5 * 60 * 1000 }))
+    loadReviewLimits().then(setLimits).catch(() => setLimits({
+      maxRuns: 6, cooldownMs: 5 * 60 * 1000,
+      models: ['GigaChat-2-Pro', 'GigaChat-2-Max', 'GigaChat-3-Ultra'], defaultModel: 'GigaChat-2-Max',
+    }))
   }, [loadAll])
 
   const today = localToday()
@@ -254,7 +270,7 @@ export default function StudentCodeReviewPage() {
     setRunTarget(null)
     setOpenId(target.id)
     try {
-      const res = await startAiReview(target.id)
+      const res = await startAiReview(target.id, runModel || undefined)
       say(res.ok, res.message ?? (res.ok ? 'Готово' : 'Ошибка'))
     } catch {
       say(false, 'Связь прервалась. Прогонъ продолжится на сервере — обновите страницу черезъ минуту.')
@@ -403,6 +419,7 @@ export default function StudentCodeReviewPage() {
                               onClick={(e) => {
                                 e.stopPropagation()
                                 setRunTarget(s)
+                                setRunModel(limits?.defaultModel ?? '')
                               }}
                               onKeyDown={(e) => e.stopPropagation()}
                               disabled={!canRun(s)}
@@ -553,6 +570,36 @@ export default function StudentCodeReviewPage() {
                 Архивъ будетъ проверенъ по частямъ: ошибки, уязвимости, обработка ошибокъ, чистота кода.
                 Токены расходуются изъ пакетовъ кафедры{limits ? `; осталось ИИ-проверокъ: ${limits.maxRuns - usedRuns} изъ ${limits.maxRuns}` : ''}.
               </p>
+
+              {limits && limits.models.length > 0 && (
+                <div className="mt-3">
+                  <p className="font-display text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                    модель ИИ
+                  </p>
+                  <div className="flex flex-wrap gap-2 mt-1.5">
+                    {limits.models.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setRunModel(m)}
+                        disabled={busy !== ''}
+                        title={MODEL_HINTS[m] ?? m}
+                        className={`px-2.5 py-1 text-[10px] font-display uppercase tracking-[0.12em] border transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed ${
+                          (runModel || limits.defaultModel) === m
+                            ? 'border-[#8C2F1B] text-[#8C2F1B] bg-[#8C2F1B]/10'
+                            : 'border-[#B08D46]/60 bg-card text-muted-foreground hover:border-[#8C2F1B]/50 hover:text-[#8C2F1B]'
+                        }`}
+                      >
+                        {MODEL_LABELS[m] ?? m}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="font-quote italic text-xs text-muted-foreground mt-1.5">
+                    расходъ токеновъ растётъ отъ Pro къ Ultra; модели дѣлятъ общіе пакеты кафедры
+                  </p>
+                </div>
+              )}
+
               <p className="font-quote italic text-xs text-[#8C2F1B]/80 mt-3">
                 Вниманіе: одну версию проверяютъ одинъ разъ — за исправлениями грузится новая версия.
               </p>

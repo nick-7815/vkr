@@ -56,17 +56,23 @@ function isTlsError(e: unknown): boolean {
   return false
 }
 
-/** Dev-шлюз Сбера (ngw.devices.sberbank.ru:9443) отдаёт цепочку со своим CA — обычный fetch в Node её отклоняет.
- *  GIGACHAT_INSECURE_TLS=1 — явный opt-in только для локальной разработки: один повтор ровно для этого адреса
- *  через undici-агент с rejectUnauthorized:false (глобально TLS не ослабляется, процесс-wide переменные не трогаем).
- *  Без флага — исходная ошибка с понятным текстом. */
+/** Шлюзы GigaChat (токенъ ngw.devices.sberbank.ru:9443 и API api.giga.chat) отдают цепочку,
+ *  которую обычный fetch в Node может отклонить (self-signed CA или не найден локальный issuer).
+ *  GIGACHAT_INSECURE_TLS=1 — явный opt-in только для локальной разработки: один повтор ровно
+ *  для этих адресов через undici-агент с rejectUnauthorized:false (глобально TLS не ослабляется,
+ *  процесс-wide переменные не трогаем). Без флага — исходная ошибка с понятным текстом. */
 async function postWithSberCa(url: string, init: RequestInit, doFetch: typeof fetch = fetch): Promise<Response> {
   try {
     return await doFetch(url, init)
   } catch (e) {
     // Инсекьюр-ретри законен только для шлюзов Сбера: посторонний хост не должен терять проверку цепочки.
+    // Оба домена GigaChat: токенъ ngw.devices.sberbank.ru и API api.giga.chat —
+    // безъ .giga.chat ретри не срабатывалъ именно на вызове модели (токенъ проходилъ).
     let sberHost = false
-    try { const h = new URL(url).hostname; sberHost = h === 'ngw.devices.sberbank.ru' || h.endsWith('.sberbank.ru') } catch { sberHost = false }
+    try {
+      const h = new URL(url).hostname
+      sberHost = h === 'ngw.devices.sberbank.ru' || h.endsWith('.sberbank.ru') || h === 'api.giga.chat' || h.endsWith('.giga.chat')
+    } catch { sberHost = false }
     if ((process.env.GIGACHAT_INSECURE_TLS || '').trim() !== '1' || !sberHost) {
       if (isTlsError(e)) {
         throw new Error('GigaChat: отклонён самоподписанный сертификат dev-шлюза Сбера (или не найден локальный issuer). Локально: задайте GIGACHAT_INSECURE_TLS=1 в .env.local (только этот хост, dev) или добавьте CA через NODE_EXTRA_CA_CERTS.')
@@ -222,7 +228,7 @@ export async function generateTopics(direction: string, fetcher: typeof fetch = 
 /* ═══ Аддитивный блокъ: ИИ-ревью кода (шагъ 5б) ═══
    Переиспользуетъ gigaChatAccessToken и postWithSberCa вышеъ; поведение
    generateTopics не меняется. Вызывается только изъ ревью кода
-   (app/api/code-review/run) и студентовъ не касается иначе. */
+   (app/student/code/actions) и студентовъ не касается иначе. */
 
 export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string }
 export type ChatUsage = { content: string; tokensIn: number; tokensOut: number; model: string }

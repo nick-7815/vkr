@@ -17,6 +17,9 @@ export const runtime = 'nodejs'
 /* Понятные тексты ошибокъ — какъ въ ai-topics/actions.ts */
 function friendlyError(e: unknown): string {
   const raw = e instanceof Error ? e.message : 'Неизвестная ошибка ревью'
+  if (/самоподписанн|INSECURE_TLS|не найден локальный issuer|самоподписа/i.test(raw)) {
+    return 'Сертификатъ dev-шлюза Сбера отклонёнъ. Задайте GIGACHAT_INSECURE_TLS=1 въ .env.local и перезапустите dev-серверъ (флагъ читается только при старте процесса; просто сохранить файлъ мало). Либо добавьте Sber CA черезъ NODE_EXTRA_CA_CERTS.'
+  }
   if (/fetch failed|ECONNREFUSED/i.test(raw)) {
     return 'Нетъ подключения къ модели. Проверьте адресъ AI и соединеніе.'
   }
@@ -63,26 +66,30 @@ export async function POST(request: Request) {
     const extracted = extractCodeFromZip(await blob.arrayBuffer())
     const chunks = extracted.chunks
 
+    /* своя модель на каждый чанъкъ: списокъ черезъ запятую въ AI_REVIEW_MODEL (Ultra/Pro/Max), по кругу */
+    const reviewModels = ((process.env.AI_REVIEW_MODEL ?? '').trim() || 'GigaChat-2-Max')
+      .split(',').map((m) => m.trim()).filter(Boolean)
     let tokensUsed = 0
-    let modelName = ''
-    const parts: { label: string; files: string[]; review_md: string }[] = []
+    let modelName = reviewModels[0] ?? 'GigaChat-2-Max'
+    const parts: { label: string; files: string[]; review_md: string; model?: string }[] = []
 
     for (let i = 0; i < chunks.length; i++) {
+      const picked = reviewModels[i % reviewModels.length] ?? modelName
       const result = await chatComplete(
         [
           { role: 'system', content: REVIEW_SYSTEM },
           { role: 'user', content: buildUserPrompt(chunks[i], i + 1, chunks.length) },
         ],
-        { maxTokens: 2048 },
+        { model: picked, maxTokens: 2048 },
       )
       tokensUsed += result.tokensIn + result.tokensOut
-      if (!modelName) modelName = result.model
-      parts.push({ label: chunks[i].label, files: chunks[i].files, review_md: result.content })
+      modelName = result.model || picked
+      parts.push({ label: chunks[i].label, files: chunks[i].files, review_md: result.content, model: result.model || picked })
 
       /* прогрессъ: running → running (тикъ) черезъ SECURITY DEFINER функцию */
       const { data: written, error: rpcErr } = await supabase.rpc('code_review_ai_write', {
         p_id: sub.id, p_status: 'running', p_done: i + 1, p_total: chunks.length,
-        p_tokens: tokensUsed, p_text: null, p_parts: null, p_model: modelName, p_error: null,
+        p_tokens: tokensUsed, p_text: null, p_parts: null, p_model: result.model || picked, p_error: null,
       })
       if (rpcErr || !written) throw new Error('Не удалось записать прогрессъ прогона')
     }

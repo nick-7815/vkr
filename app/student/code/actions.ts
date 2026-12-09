@@ -23,9 +23,26 @@ type ActionResult = { ok: boolean; message?: string }
 const MAX_RUNS = Number(process.env.GIGA_REVIEW_MAX_RUNS || 6)
 const COOLDOWN_MS = 5 * 60 * 1000 // пауза между прогонами, чтобы не жечь токены
 
-/* Лимиты для интерфейса (квота и пауза считаются на странице какъ на сервере) */
-export async function loadReviewLimits(): Promise<{ maxRuns: number; cooldownMs: number }> {
-  return { maxRuns: MAX_RUNS, cooldownMs: COOLDOWN_MS }
+/* Модели, доступные для выбора въ модалкѣ запуска — официальные идентификаторы
+   изъ документации GigaChat (developers.sber.ru, поле model въ /v1/chat/completions).
+   По умолчанию всѣ три пакета; въ бою ограничьте список подешевле, напримѣръ:
+   AI_REVIEW_MODELS=GigaChat-2-Max (списокъ черезъ запятую). */
+const REVIEW_MODELS = ['GigaChat-2-Max', 'GigaChat-2-Pro', 'GigaChat-3-Ultra']
+function allowedModels(): string[] {
+  const raw = (process.env.AI_REVIEW_MODELS ?? '').trim()
+  if (!raw) return REVIEW_MODELS
+  const list = raw.split(',').map((s) => s.trim()).filter(Boolean)
+  return list.length > 0 ? list : REVIEW_MODELS
+}
+
+/* Лимиты и модели для интерфейса (квота и пауза считаются на странице какъ на сервере) */
+export async function loadReviewLimits(): Promise<{ maxRuns: number; cooldownMs: number; models: string[]; defaultModel: string }> {
+  const models = allowedModels()
+  const envModel = (process.env.AI_REVIEW_MODEL ?? '').trim()
+  const defaultModel = models.includes(envModel)
+    ? envModel
+    : models.includes('GigaChat-2-Max') ? 'GigaChat-2-Max' : models[0]
+  return { maxRuns: MAX_RUNS, cooldownMs: COOLDOWN_MS, models, defaultModel }
 }
 
 async function requireStudent() {
@@ -58,8 +75,10 @@ function friendlyError(e: unknown): string {
 }
 
 /* ── Запустить ИИ-ревью версии архива ──
-   Всѣ отказы — до перевода строки въ running, токены не тратятся. */
-export async function startAiReview(submissionId: string): Promise<ActionResult> {
+   Всѣ отказы — до перевода строки въ running, токены не тратятся.
+   model — выборъ изъ модалки (валидируется по AI_REVIEW_MODELS/REVIEW_MODELS);
+   безъ него работаетъ AI_REVIEW_MODEL изъ .env.local. */
+export async function startAiReview(submissionId: string, model?: string): Promise<ActionResult> {
   const uid = await requireStudent()
   const supabase = await createClient()
 
@@ -157,11 +176,14 @@ export async function startAiReview(submissionId: string): Promise<ActionResult>
     return { ok: false, message: e instanceof Error ? e.message : 'Архивъ не читается' }
   }
 
-  /* pending → running черезъ SECURITY DEFINER функцию; вторая попытка вернётъ false */
-  const model = (process.env.AI_REVIEW_MODEL ?? '').trim() || 'GigaChat-2-Max'
+  /* pending → running черезъ SECURITY DEFINER функцию; вторая попытка вернётъ false.
+     Модель: выборъ изъ модалки — только изъ белого списка; иначе AI_REVIEW_MODEL. */
+  const envModel = (process.env.AI_REVIEW_MODEL ?? '').trim()
+  const allowed = allowedModels()
+  const chosenModel = model && allowed.includes(model) ? model : envModel || allowed[0]
   const { data: started, error: rpcErr } = await supabase.rpc('code_review_ai_write', {
     p_id: sub.id, p_status: 'running', p_done: 0, p_total: chunks.length,
-    p_tokens: 0, p_text: null, p_parts: null, p_model: model, p_error: null,
+    p_tokens: 0, p_text: null, p_parts: null, p_model: chosenModel, p_error: null,
   })
   if (rpcErr || !started) {
     return { ok: false, message: 'Прогонъ уже начатъ въ другомъ окнѣ — дождитесь его завершенія' }
@@ -179,7 +201,7 @@ export async function startAiReview(submissionId: string): Promise<ActionResult>
           { role: 'system', content: REVIEW_SYSTEM },
           { role: 'user', content: buildUserPrompt(chunks[i], i + 1, chunks.length) },
         ],
-        { maxTokens: 2048 },
+        { maxTokens: 2048, model: chosenModel },
       )
       tokensUsed += result.tokensIn + result.tokensOut
       if (!modelName) modelName = result.model
@@ -206,7 +228,7 @@ export async function startAiReview(submissionId: string): Promise<ActionResult>
 
     const { data: done, error: doneErr } = await supabase.rpc('code_review_ai_write', {
       p_id: sub.id, p_status: 'done', p_done: chunks.length, p_total: chunks.length,
-      p_tokens: tokensUsed, p_text: report, p_parts: parts, p_model: modelName, p_error: null,
+      p_tokens: tokensUsed, p_text: report, p_parts: parts, p_model: chosenModel, p_error: null,
     })
     if (doneErr || !done) throw new Error('Не удалось сохранить отчётъ')
 
