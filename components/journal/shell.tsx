@@ -88,6 +88,7 @@ export default async function JournalShell({
           { href: '/student/topics', label: 'Выборъ темы' },
           { href: '/student/bibliography', label: 'Литература' },
           { href: '/student/my-work', label: 'Моя работа' },
+          { href: '/student/code', label: 'Ревью кода' },
           { href: '/student/documents', label: 'Документы' },
           { href: '/student/defense', label: 'Защита' },
         ]

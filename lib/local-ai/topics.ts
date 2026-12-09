@@ -218,3 +218,74 @@ export async function generateTopics(direction: string, fetcher: typeof fetch = 
   try { parsed = JSON.parse(content) } catch { throw new Error('Модель вернула некорректный JSON. Повторите запрос.') }
   return { topics: parseTopics(parsed, input), model, promptVersion: PROMPT_VERSION, latencyMs: Date.now() - start }
 }
+
+/* ═══ Аддитивный блокъ: ИИ-ревью кода (шагъ 5б) ═══
+   Переиспользуетъ gigaChatAccessToken и postWithSberCa вышеъ; поведение
+   generateTopics не меняется. Вызывается только изъ ревью кода
+   (app/api/code-review/run) и студентовъ не касается иначе. */
+
+export type ChatMsg = { role: 'system' | 'user' | 'assistant'; content: string }
+export type ChatUsage = { content: string; tokensIn: number; tokensOut: number; model: string }
+
+/** Одинъ запросъ «chat completions» для ревью кода.
+ *  По умолчанию GigaChat (облачные пакеты Ultra/Max/Pro); провайдеръ и
+ *  модель настраиваются env AI_REVIEW_PROVIDER / AI_REVIEW_MODEL,
+ *  ключи — общіе съ генерацией темъ (GIGACHAT_*). */
+export async function chatComplete(
+  messages: ChatMsg[],
+  opts: { provider?: 'gigachat' | 'openai'; model?: string; maxTokens?: number; temperature?: number } = {},
+  fetcher: typeof fetch = fetch,
+): Promise<ChatUsage> {
+  const provider =
+    opts.provider ??
+    ((process.env.AI_REVIEW_PROVIDER ?? '').trim().toLowerCase() === 'openai' ? 'openai' : 'gigachat')
+  const model =
+    opts.model ??
+    ((process.env.AI_REVIEW_MODEL ?? '').trim() || (provider === 'gigachat' ? 'GigaChat-2-Max' : ''))
+  if (!model) throw new Error('AI_REVIEW_PROVIDER=openai: укажите AI_REVIEW_MODEL.')
+
+  let base: URL
+  let bearer: string
+  if (provider === 'gigachat') {
+    const override = (process.env.GIGACHAT_BASE_URL ?? '').trim()
+    base = new URL(override || 'https://api.giga.chat')
+    bearer = await gigaChatAccessToken()
+  } else {
+    base = new URL((process.env.AI_REVIEW_BASE_URL ?? '').trim() || 'https://openrouter.ai/api/v1')
+    const key = (process.env.AI_REVIEW_API_KEY ?? '').trim()
+    if (!key) throw new Error('AI_REVIEW_API_KEY не заданъ (OpenAI-совместимый провайдеръ ревью).')
+    bearer = key
+  }
+  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) {
+    throw new Error('Адресъ AI-ревью неверный — проверьте GIGACHAT_BASE_URL.')
+  }
+
+  const body: Record<string, unknown> = {
+    model, messages, stream: false,
+    temperature: opts.temperature ?? 0.2,
+    max_tokens: opts.maxTokens ?? 2048,
+  }
+  const res = await postWithSberCa(new URL('/v1/chat/completions', base).toString(), {
+    method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(180_000),
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
+    body: JSON.stringify(body),
+  }, fetcher)
+
+  if (res.status === 401) throw new Error('GigaChat: ключъ не принятъ (401) — проверьте GIGACHAT_AUTHORIZATION_KEY или GIGACHAT_CLIENT_ID/SECRET.')
+  if (res.status === 429) throw new Error('GigaChat: лимитъ запросовъ (429) — подождите минуту и повторите прогонъ.')
+  if (!res.ok) throw new Error(`Модель ревью недоступна (HTTP ${res.status}) — проверьте имя модели (${model}) и ключъ.`)
+
+  const data = await res.json() as {
+    choices?: { message?: { content?: unknown } }[]
+    usage?: { prompt_tokens?: number; completion_tokens?: number }
+    model?: string
+  }
+  const content = ((data.choices ?? []) as { message?: { content?: unknown } }[])[0]?.message?.content
+  if (typeof content !== 'string' || !content.trim()) throw new Error('Модель ревью вернула пустой ответъ — повторите прогонъ.')
+  return {
+    content,
+    tokensIn: data.usage?.prompt_tokens ?? 0,
+    tokensOut: data.usage?.completion_tokens ?? 0,
+    model: data.model || model,
+  }
+}
