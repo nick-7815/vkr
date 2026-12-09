@@ -143,7 +143,7 @@ export default function StudentCodeReviewPage() {
   const [win, setWin] = useState<Win | null>(null)
   const [app, setApp] = useState<MyApp | null>(null)
   const [subs, setSubs] = useState<Sub[]>([])
-  const [limits, setLimits] = useState<{ maxRuns: number; cooldownMs: number; models: string[]; defaultModel: string } | null>(null)
+  const [limits, setLimits] = useState<{ maxRuns: number; cooldownMs: number; models: { id: string; disabledUntil: string | null }[]; defaultModel: string } | null>(null)
 
   const [openId, setOpenId] = useState<string | null>(null)
   const [runTarget, setRunTarget] = useState<Sub | null>(null)
@@ -216,7 +216,12 @@ export default function StudentCodeReviewPage() {
     loadAll()
     loadReviewLimits().then(setLimits).catch(() => setLimits({
       maxRuns: 6, cooldownMs: 5 * 60 * 1000,
-      models: ['GigaChat-2-Pro', 'GigaChat-2-Max', 'GigaChat-3-Ultra'], defaultModel: 'GigaChat-2-Max',
+      models: [
+        { id: 'GigaChat-3-Ultra', disabledUntil: null },
+        { id: 'GigaChat-2-Max', disabledUntil: null },
+        { id: 'GigaChat-2-Pro', disabledUntil: null },
+      ],
+      defaultModel: 'GigaChat-3-Ultra',
     }))
   }, [loadAll])
 
@@ -577,25 +582,34 @@ export default function StudentCodeReviewPage() {
                     модель ИИ
                   </p>
                   <div className="flex flex-wrap gap-2 mt-1.5">
-                    {limits.models.map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setRunModel(m)}
-                        disabled={busy !== ''}
-                        title={MODEL_HINTS[m] ?? m}
-                        className={`px-2.5 py-1 text-[10px] font-display uppercase tracking-[0.12em] border transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed ${
-                          (runModel || limits.defaultModel) === m
-                            ? 'border-[#8C2F1B] text-[#8C2F1B] bg-[#8C2F1B]/10'
-                            : 'border-[#B08D46]/60 bg-card text-muted-foreground hover:border-[#8C2F1B]/50 hover:text-[#8C2F1B]'
-                        }`}
-                      >
-                        {MODEL_LABELS[m] ?? m}
-                      </button>
-                    ))}
+                    {limits.models.map((m) => {
+                      const out = !!m.disabledUntil && new Date(m.disabledUntil).getTime() > Date.now()
+                      const active = !out && (runModel || limits.defaultModel) === m.id
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setRunModel(m.id)}
+                          disabled={busy !== '' || out}
+                          title={out
+                            ? `${m.id} недоступна до ${fmtStamp(m.disabledUntil!)} — исчерпаны токены/лимитъ пакета, вернётся автоматически`
+                            : (MODEL_HINTS[m.id] ?? m.id)}
+                          className={`px-2.5 py-1 text-[10px] font-display uppercase tracking-[0.12em] border transition-all duration-200 disabled:cursor-not-allowed ${
+                            active
+                              ? 'border-[#8C2F1B] text-[#8C2F1B] bg-[#8C2F1B]/10'
+                              : out
+                                ? 'border-border/60 bg-card/40 text-muted-foreground/60 line-through'
+                                : 'border-[#B08D46]/60 bg-card text-muted-foreground hover:border-[#8C2F1B]/50 hover:text-[#8C2F1B]'
+                          }`}
+                        >
+                          {MODEL_LABELS[m.id] ?? m.id}
+                        </button>
+                      )
+                    })}
                   </div>
                   <p className="font-quote italic text-xs text-muted-foreground mt-1.5">
-                    расходъ токеновъ растётъ отъ Pro къ Ultra; модели дѣлятъ общіе пакеты кафедры
+                    расходъ токеновъ растётъ отъ Pro къ Ultra; модели дѣлятъ общіе пакеты кафедры —
+                    кончатся токены у модели, она сама станет недоступной и вернётся черезъ ~30 мин.
                   </p>
                 </div>
               )}

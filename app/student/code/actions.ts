@@ -25,9 +25,15 @@ const COOLDOWN_MS = 5 * 60 * 1000 // пауза между прогонами, �
 
 /* Модели, доступные для выбора въ модалкѣ запуска — официальные идентификаторы
    изъ документации GigaChat (developers.sber.ru, поле model въ /v1/chat/completions).
-   По умолчанию всѣ три пакета; въ бою ограничьте список подешевле, напримѣръ:
+   Порядокъ = порядокъ чиповъ; первая — стандартная модель по умолчанию: Ultra
+   (самая мощная). Въ бою ограничьте списокъ подешевле, напримѣръ:
    AI_REVIEW_MODELS=GigaChat-2-Max (списокъ черезъ запятую). */
-const REVIEW_MODELS = ['GigaChat-2-Max', 'GigaChat-2-Pro', 'GigaChat-3-Ultra']
+const REVIEW_MODELS = ['GigaChat-3-Ultra', 'GigaChat-2-Max', 'GigaChat-2-Pro']
+/* На сколько минутъ модель автоматически становится недоступной послѣ 429
+   (исчерпаны токены пакета или лимитъ запросовъ). Повторная попытка по
+   истѣчении окна безопасна: отклонённый запросъ токеновъ не списываетъ. */
+const DISABLE_WINDOW_MIN = 30
+
 function allowedModels(): string[] {
   const raw = (process.env.AI_REVIEW_MODELS ?? '').trim()
   if (!raw) return REVIEW_MODELS
@@ -35,14 +41,51 @@ function allowedModels(): string[] {
   return list.length > 0 ? list : REVIEW_MODELS
 }
 
-/* Лимиты и модели для интерфейса (квота и пауза считаются на странице какъ на сервере) */
-export async function loadReviewLimits(): Promise<{ maxRuns: number; cooldownMs: number; models: string[]; defaultModel: string }> {
+type ModelState = { model: string; disabled_until: string | null; reason: string | null }
+type Db = Awaited<ReturnType<typeof createClient>>
+
+/* Недоступные сейчас модели — общая для кафедры таблица ai_model_state
+   (миграція v4; состояние пакета, не студента). Просроченные строки считаются
+   доступными (ленивое устаревание — чистить нечемъ и не нужно). Таблицы можетъ
+   ещё не быть — тогда авто-недоступность просто выключена, всѣ модели живы. */
+async function disabledModels(db: Db): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  try {
+    const { data, error } = await db
+      .from('ai_model_state')
+      .select('model, disabled_until, reason')
+    if (error) throw error
+    for (const r of (data as ModelState[] | null) ?? []) {
+      if (r.disabled_until && new Date(r.disabled_until).getTime() > Date.now()) {
+        out.set(r.model, r.disabled_until)
+      }
+    }
+  } catch {
+    /* миграція v4 не применена — работаемъ безъ авто-недоступности */
+  }
+  return out
+}
+
+/* Лимиты, модели и их доступность для интерфейса (квота и пауза считаются
+   на странице какъ на сервере) */
+export async function loadReviewLimits(): Promise<{
+  maxRuns: number; cooldownMs: number;
+  models: { id: string; disabledUntil: string | null }[];
+  defaultModel: string;
+}> {
   const models = allowedModels()
+  const db = await createClient()
+  const disabled = await disabledModels(db)
   const envModel = (process.env.AI_REVIEW_MODEL ?? '').trim()
-  const defaultModel = models.includes(envModel)
+  const available = models.filter((m) => !disabled.has(m))
+  const defaultModel = models.includes(envModel) && !disabled.has(envModel)
     ? envModel
-    : models.includes('GigaChat-2-Max') ? 'GigaChat-2-Max' : models[0]
-  return { maxRuns: MAX_RUNS, cooldownMs: COOLDOWN_MS, models, defaultModel }
+    : available.find((m) => m === 'GigaChat-3-Ultra') ?? available[0] ?? models[0]
+  return {
+    maxRuns: MAX_RUNS, cooldownMs: COOLDOWN_MS,
+    models: models.map((m) => ({ id: m, disabledUntil: disabled.get(m) ?? null })),
+    defaultModel,
+  }
 }
 
 async function requireStudent() {
@@ -154,6 +197,18 @@ export async function startAiReview(submissionId: string, model?: string): Promi
     return { ok: false, message: `Подождите ещё ${min} мин. между прогонами` }
   }
 
+  /* модель доступна? — авто-недоступность при исчерпаніи токеновъ пакета (429),
+     состояние общее для кафедры: таблица ai_model_state (миграція v4) */
+  const envModel = (process.env.AI_REVIEW_MODEL ?? '').trim()
+  const allowed = allowedModels()
+  const chosenModel = model && allowed.includes(model) ? model : envModel || allowed[0]
+  const disabled = await disabledModels(supabase)
+  const blockedUntil = disabled.get(chosenModel)
+  if (blockedUntil) {
+    const until = new Date(blockedUntil).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+    return { ok: false, message: `Модель ${chosenModel} сейчас недоступна (исчерпаны токены пакета или лимитъ запросовъ) до ${until} — выберите другую модель` }
+  }
+
   /* архивъ изъ своей папки въ Storage — валидация содержимого до статуса running */
   const { data: blob, error: dlErr } = await supabase.storage.from('code-archives').download(sub.storage_path)
   if (dlErr || !blob) return { ok: false, message: 'Архивъ не найденъ въ хранилище' }
@@ -177,10 +232,7 @@ export async function startAiReview(submissionId: string, model?: string): Promi
   }
 
   /* pending → running черезъ SECURITY DEFINER функцию; вторая попытка вернётъ false.
-     Модель: выборъ изъ модалки — только изъ белого списка; иначе AI_REVIEW_MODEL. */
-  const envModel = (process.env.AI_REVIEW_MODEL ?? '').trim()
-  const allowed = allowedModels()
-  const chosenModel = model && allowed.includes(model) ? model : envModel || allowed[0]
+     Модель выбрана изъ белого списка и провѣрена на доступность выше. */
   const { data: started, error: rpcErr } = await supabase.rpc('code_review_ai_write', {
     p_id: sub.id, p_status: 'running', p_done: 0, p_total: chunks.length,
     p_tokens: 0, p_text: null, p_parts: null, p_model: chosenModel, p_error: null,
@@ -235,12 +287,23 @@ export async function startAiReview(submissionId: string, model?: string): Promi
     return { ok: true, message: `ИИ-ревью версіи №${sub.version} готово — отчётъ въ карточкѣ версии` }
   } catch (e) {
     const message = friendlyError(e).slice(0, 500)
-    /* best-effort: строка остаётся въ failed, студентъ грузитъ новую версию */
+    /* best-effort: строка остаётся въ failed, студентъ грузитъ новую версию;
+       модель пишемъ въ строку — по ней ai_model_set_state валидируетъ отключеніе */
     await supabase.rpc('code_review_ai_write', {
       p_id: sub.id, p_status: 'failed',
       p_done: null, p_total: null, p_tokens: null,
-      p_text: null, p_parts: null, p_model: null, p_error: message,
+      p_text: null, p_parts: null, p_model: chosenModel, p_error: message,
     })
+    /* 429 — исчерпаны токены пакета или лимитъ: модель автоматически становится
+       недоступной для всѣхъ на DISABLE_WINDOW_MIN минутъ. Функция ai_model_set_state
+       сама провѣряетъ, что у вызывающаго только что упалъ прогонъ именно этой
+       модели съ 429 — вызвать её изъ консоли «просто такъ» не дадутъ. Отклонённый
+       запросъ токеновъ не списываетъ, повторить по истѣчении окна безопасно. */
+    if (/429/.test(message)) {
+      const until = new Date(Date.now() + DISABLE_WINDOW_MIN * 60_000).toISOString()
+      await supabase.rpc('ai_model_set_state', { p_model: chosenModel, p_until: until, p_reason: message })
+      return { ok: false, message: `${message} Модель ${chosenModel} автоматически недоступна ~${DISABLE_WINDOW_MIN} мин. — выберите другую или повторите позже.` }
+    }
     return { ok: false, message }
   }
 }
